@@ -7,6 +7,7 @@ resources:
   - alertmanager-notify.sops.yaml
   - unpoller-secret.sops.yaml
   - ipmi-exporter-secret.sops.yaml
+  - airos-exporter-secret.sops.yaml
   - helmrelease.yaml
   - loki.yaml
   - alloy.yaml
@@ -32,6 +33,7 @@ resources:
   - smartctl-exporter.yaml
   - snmp-exporter.yaml
   - unpoller.yaml
+  - airos-exporter.yaml
   - ipmi-exporter.yaml
   - snmp-scrapeconfig-idrac.yaml
   - oauth2-proxy.yaml
