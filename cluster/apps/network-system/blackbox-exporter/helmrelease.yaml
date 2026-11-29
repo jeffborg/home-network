@@ -1,0 +1,168 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: blackbox-exporter
+  namespace: network-system
+spec:
+  interval: 15m
+  chart:
+    spec:
+      # renovate: registryUrl=https://prometheus-community.github.io/helm-charts
+      chart: prometheus-blackbox-exporter
+      version: 12.0.0
+      sourceRef:
+        kind: HelmRepository
+        name: prometheus-community
+        namespace: flux-system
+      interval: 15m
+  values:
+    fullnameOverride: blackbox-exporter
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 64Mi
+    # On VLAN 58 so LoadBalancer IPs and the API VIP are probed over the wire, the way
+    # LAN devices reach them; in-cluster, kube-proxy short-circuits LoadBalancer IPs.
+    podAnnotations:
+      k8s.v1.cni.cncf.io/networks: |
+        [{
+          "name": "macvlan-probe",
+          "namespace": "network-system",
+          "ips": ["${BLACKBOX_PROBE_IP}/24"]
+        }]
+    nodeSelector:
+      feature.node.kubernetes.io/custom-vlan58: 'true'
+    # A static macvlan IP can't be held by two pods during a rolling update.
+    strategy:
+      type: Recreate
+      rollingUpdate: null
+    # Internal CA from a certificate this namespace already holds; cluster CA for the VIP.
+    extraSecretMounts:
+      - name: internal-ca
+        secretName: tls.traefik-dashboard
+        mountPath: /etc/ssl/internal
+        readOnly: true
+        defaultMode: 420
+    extraConfigmapMounts:
+      - name: kube-root-ca
+        configMap: kube-root-ca.crt
+        mountPath: /etc/ssl/kube
+        readOnly: true
+        defaultMode: 420
+    config:
+      modules:
+        # Gated hosts answer 302/401 to Authelia; following it would measure auth, not the host.
+        https_internal_ca:
+          prober: http
+          timeout: 10s
+          http:
+            valid_status_codes: [200, 301, 302, 401, 403]
+            follow_redirects: false
+            preferred_ip_protocol: ip4
+            tls_config:
+              ca_file: /etc/ssl/internal/ca.crt
+        https_public_ca:
+          prober: http
+          timeout: 10s
+          http:
+            valid_status_codes: [200, 301, 302, 401, 403]
+            follow_redirects: false
+            preferred_ip_protocol: ip4
+        # No Sec-WebSocket-Key, so evcc rejects the handshake before registering a station:
+        # with no stationid set, evcc binds the first station to connect to the charger.
+        # The version header on the 400 proves evcc answered, not traefik.
+        ocpp_websocket:
+          prober: http
+          timeout: 10s
+          http:
+            valid_status_codes: [400]
+            preferred_ip_protocol: ip4
+            headers:
+              Connection: Upgrade
+              Upgrade: websocket
+              Sec-WebSocket-Version: "13"
+            fail_if_header_not_matches:
+              - header: Sec-Websocket-Version
+                regexp: '^13$'
+            tls_config:
+              ca_file: /etc/ssl/internal/ca.crt
+        # MQTT 3.1.1 CONNECT (client id bbox, keepalive 1s), expecting CONNACK accepted.
+        # Blackbox appends \n, which the broker rejects and closes on; that EOF releases the line reader.
+        mqtt_connect:
+          prober: tcp
+          timeout: 5s
+          tcp:
+            preferred_ip_protocol: ip4
+            query_response:
+              - send: "\x10\x10\x00\x04MQTT\x04\x02\x00\x01\x00\x04bbox"
+              - expect: '^\x20\x02\x00\x00'
+        # Pi-hole: a local record (split-horizon) and a public name (upstream
+        # recursion), each over UDP and TCP since they are separate LoadBalancers.
+        dns_pihole_local_udp:
+          prober: dns
+          timeout: 5s
+          dns:
+            query_name: homeassistant.${BASE_DOMAIN}
+            query_type: A
+            transport_protocol: udp
+            preferred_ip_protocol: ip4
+            validate_answer_rrs:
+              fail_if_not_matches_regexp:
+                - '\sIN\s+A\s+192\.168\.'
+        dns_pihole_local_tcp:
+          prober: dns
+          timeout: 5s
+          dns:
+            query_name: homeassistant.${BASE_DOMAIN}
+            query_type: A
+            transport_protocol: tcp
+            preferred_ip_protocol: ip4
+            validate_answer_rrs:
+              fail_if_not_matches_regexp:
+                - '\sIN\s+A\s+192\.168\.'
+        dns_pihole_upstream_udp:
+          prober: dns
+          timeout: 5s
+          dns:
+            query_name: one.one.one.one
+            query_type: A
+            transport_protocol: udp
+            preferred_ip_protocol: ip4
+            validate_answer_rrs:
+              fail_if_not_matches_regexp:
+                - '\sIN\s+A\s+1\.[01]\.[01]\.1$'
+        dns_pihole_upstream_tcp:
+          prober: dns
+          timeout: 5s
+          dns:
+            query_name: one.one.one.one
+            query_type: A
+            transport_protocol: tcp
+            preferred_ip_protocol: ip4
+            validate_answer_rrs:
+              fail_if_not_matches_regexp:
+                - '\sIN\s+A\s+1\.[01]\.[01]\.1$'
+        # The apiserver behind the VIP, TLS-verified against the cluster CA; 401 is the
+        # anonymous answer and proves it is the apiserver, not just an open port.
+        https_apiserver:
+          prober: http
+          timeout: 5s
+          http:
+            valid_status_codes: [200, 401, 403]
+            preferred_ip_protocol: ip4
+            tls_config:
+              ca_file: /etc/ssl/kube/ca.crt
+        # Public record still points at the port-forward; LAN can't hairpin to test the path itself.
+        dns_public_cname:
+          prober: dns
+          timeout: 5s
+          dns:
+            query_name: homeassistant.${EXTERNAL_DOMAIN}
+            query_type: CNAME
+            preferred_ip_protocol: ip4
+            validate_answer_rrs:
+              fail_if_not_matches_regexp:
+                - '\sCNAME\s+link1\.'
