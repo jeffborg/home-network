@@ -318,24 +318,46 @@ data:
                 type: PhysAddress48
         timeout: 2s
         retries: 5
+      # iDRAC6 RAC MIB: only a health rollup; the sensors come from IPMI.
+      idrac6:
+        get:
+          - 1.3.6.1.4.1.674.10892.2.2.1.0
+        metrics:
+          - name: drsGlobalSystemStatus
+            oid: 1.3.6.1.4.1.674.10892.2.2.1
+            type: gauge
+            help: Overall system health (1 other, 2 unknown, 3 ok, 4 non-critical, 5 critical, 6 non-recoverable)
+        timeout: 5s
+        retries: 3
+      # airOS radios (SNMPv1 only): IF-MIB plus UBNT-AirMAX-MIB radio, link and
+      # per-station tables. The MIB's GPS table is deliberately not walked.
       airmax:
         get:
-          - 1.3.6.1.2.1.1.1.0
+          - 1.3.6.1.2.1.1.3.0
           - 1.3.6.1.2.1.1.5.0
-          - 1.3.6.1.2.1.2.2.1.5.2
-          - 1.3.6.1.2.1.2.2.1.10.2
-          - 1.3.6.1.2.1.2.2.1.16.2
         walk:
-          - 1.3.6.1.2.1.2.2.1.1
           - 1.3.6.1.2.1.2.2.1.2
+          - 1.3.6.1.2.1.2.2.1.5
+          - 1.3.6.1.2.1.2.2.1.8
+          - 1.3.6.1.2.1.2.2.1.10
+          - 1.3.6.1.2.1.2.2.1.14
+          - 1.3.6.1.2.1.2.2.1.16
+          - 1.3.6.1.2.1.2.2.1.20
+          - 1.3.6.1.4.1.10002.1.1.1.1
+          - 1.3.6.1.4.1.10002.1.1.1.4.2.1.3
+          - 1.3.6.1.4.1.41112.1.4.1.1
+          - 1.3.6.1.4.1.41112.1.4.2.1.2
+          - 1.3.6.1.4.1.41112.1.4.5.1
+          - 1.3.6.1.4.1.41112.1.4.7.1
         metrics:
-          - name: ifIndex
-            oid: 1.3.6.1.2.1.2.2.1.1
+          - name: sysUpTime
+            oid: 1.3.6.1.2.1.1.3
             type: gauge
-            help: Interface index
-            indexes:
-              - labelname: ifIndex
-                type: Integer
+            help: Time since the radio booted, in hundredths of a second
+          - name: sysName
+            oid: 1.3.6.1.2.1.1.5
+            type: DisplayString
+            help: Radio name
           - name: ifSpeed
             oid: 1.3.6.1.2.1.2.2.1.5
             type: gauge
@@ -344,8 +366,19 @@ data:
               - labelname: ifIndex
                 type: Integer
             lookups:
-              - labels:
-                  - ifIndex
+              - labels: [ifIndex]
+                labelname: ifDescr
+                oid: 1.3.6.1.2.1.2.2.1.2
+                type: DisplayString
+          - name: ifOperStatus
+            oid: 1.3.6.1.2.1.2.2.1.8
+            type: gauge
+            help: Interface operational status
+            indexes:
+              - labelname: ifIndex
+                type: Integer
+            lookups:
+              - labels: [ifIndex]
                 labelname: ifDescr
                 oid: 1.3.6.1.2.1.2.2.1.2
                 type: DisplayString
@@ -357,8 +390,7 @@ data:
               - labelname: ifIndex
                 type: Integer
             lookups:
-              - labels:
-                  - ifIndex
+              - labels: [ifIndex]
                 labelname: ifDescr
                 oid: 1.3.6.1.2.1.2.2.1.2
                 type: DisplayString
@@ -370,11 +402,225 @@ data:
               - labelname: ifIndex
                 type: Integer
             lookups:
-              - labels:
-                  - ifIndex
+              - labels: [ifIndex]
                 labelname: ifDescr
                 oid: 1.3.6.1.2.1.2.2.1.2
                 type: DisplayString
+          - name: ifInErrors
+            oid: 1.3.6.1.2.1.2.2.1.14
+            type: counter
+            help: Inbound errors
+            indexes:
+              - labelname: ifIndex
+                type: Integer
+            lookups:
+              - labels: [ifIndex]
+                labelname: ifDescr
+                oid: 1.3.6.1.2.1.2.2.1.2
+                type: DisplayString
+          - name: ifOutErrors
+            oid: 1.3.6.1.2.1.2.2.1.20
+            type: counter
+            help: Outbound errors
+            indexes:
+              - labelname: ifIndex
+                type: Integer
+            lookups:
+              - labels: [ifIndex]
+                labelname: ifDescr
+                oid: 1.3.6.1.2.1.2.2.1.2
+                type: DisplayString
+          # FROGFOOT-RESOURCES-MIB; airOS reports memory in KB and load x100.
+          - name: memTotal
+            oid: 1.3.6.1.4.1.10002.1.1.1.1.1
+            type: gauge
+            help: Total memory in bytes
+            scale: 1024
+          - name: memFree
+            oid: 1.3.6.1.4.1.10002.1.1.1.1.2
+            type: gauge
+            help: Free memory in bytes
+            scale: 1024
+          - name: memBuffer
+            oid: 1.3.6.1.4.1.10002.1.1.1.1.3
+            type: gauge
+            help: Buffer memory in bytes
+            scale: 1024
+          - name: loadValue
+            oid: 1.3.6.1.4.1.10002.1.1.1.4.2.1.3
+            type: gauge
+            help: Load average (loadIndex 1, 2, 3 = 1, 5, 15 minutes)
+            scale: 0.01
+            indexes:
+              - labelname: loadIndex
+                type: Integer
+          - name: ubntRadioMode
+            oid: 1.3.6.1.4.1.41112.1.4.1.1.2
+            type: gauge
+            help: Radio mode (1 sta, 2 ap, 3 ap-repeater, 4 ap-wds)
+            indexes:
+              - labelname: ubntRadioIndex
+                type: Integer
+          - name: ubntRadioFreq
+            oid: 1.3.6.1.4.1.41112.1.4.1.1.4
+            type: gauge
+            help: Operating frequency in MHz
+            indexes:
+              - labelname: ubntRadioIndex
+                type: Integer
+          - name: ubntRadioTxPower
+            oid: 1.3.6.1.4.1.41112.1.4.1.1.6
+            type: gauge
+            help: Transmit power in dBm
+            indexes:
+              - labelname: ubntRadioIndex
+                type: Integer
+          - name: ubntRadioDistance
+            oid: 1.3.6.1.4.1.41112.1.4.1.1.7
+            type: gauge
+            help: Configured distance in metres
+            indexes:
+              - labelname: ubntRadioIndex
+                type: Integer
+          - name: ubntRadioRssi
+            oid: 1.3.6.1.4.1.41112.1.4.2.1.2
+            type: gauge
+            help: Per-chain RSSI
+            indexes:
+              - labelname: ubntRadioIndex
+                type: Integer
+              - labelname: ubntRadioRssiIndex
+                type: Integer
+          - name: ubntWlStatSsid
+            oid: 1.3.6.1.4.1.41112.1.4.5.1.2
+            type: DisplayString
+            help: SSID
+            indexes:
+              - labelname: ubntWlStatIndex
+                type: Integer
+          - name: ubntWlStatSignal
+            oid: 1.3.6.1.4.1.41112.1.4.5.1.5
+            type: gauge
+            help: Signal in dBm
+            indexes:
+              - labelname: ubntWlStatIndex
+                type: Integer
+          - name: ubntWlStatCcq
+            oid: 1.3.6.1.4.1.41112.1.4.5.1.7
+            type: gauge
+            help: Client connection quality, percent
+            indexes:
+              - labelname: ubntWlStatIndex
+                type: Integer
+          - name: ubntWlStatNoiseFloor
+            oid: 1.3.6.1.4.1.41112.1.4.5.1.8
+            type: gauge
+            help: Noise floor in dBm
+            indexes:
+              - labelname: ubntWlStatIndex
+                type: Integer
+          - name: ubntWlStatTxRate
+            oid: 1.3.6.1.4.1.41112.1.4.5.1.9
+            type: gauge
+            help: PHY transmit rate in bit/s
+            indexes:
+              - labelname: ubntWlStatIndex
+                type: Integer
+          - name: ubntWlStatRxRate
+            oid: 1.3.6.1.4.1.41112.1.4.5.1.10
+            type: gauge
+            help: PHY receive rate in bit/s
+            indexes:
+              - labelname: ubntWlStatIndex
+                type: Integer
+          - name: ubntWlStatChanWidth
+            oid: 1.3.6.1.4.1.41112.1.4.5.1.14
+            type: gauge
+            help: Channel width in MHz
+            indexes:
+              - labelname: ubntWlStatIndex
+                type: Integer
+          - name: ubntWlStatStaCount
+            oid: 1.3.6.1.4.1.41112.1.4.5.1.15
+            type: gauge
+            help: Associated stations
+            indexes:
+              - labelname: ubntWlStatIndex
+                type: Integer
+          - name: ubntStaSignal
+            oid: 1.3.6.1.4.1.41112.1.4.7.1.3
+            type: gauge
+            help: Remote station signal in dBm
+            indexes: &sta_indexes
+              - labelname: ubntWlStatIndex
+                type: Integer
+              - labelname: ubntStaMac
+                type: PhysAddress48
+          - name: ubntStaNoiseFloor
+            oid: 1.3.6.1.4.1.41112.1.4.7.1.4
+            type: gauge
+            help: Remote station noise floor in dBm
+            indexes: *sta_indexes
+          - name: ubntStaDistance
+            oid: 1.3.6.1.4.1.41112.1.4.7.1.5
+            type: gauge
+            help: Measured distance in metres
+            indexes: *sta_indexes
+          - name: ubntStaCcq
+            oid: 1.3.6.1.4.1.41112.1.4.7.1.6
+            type: gauge
+            help: Station connection quality, percent
+            indexes: *sta_indexes
+          - name: ubntStaTxRate
+            oid: 1.3.6.1.4.1.41112.1.4.7.1.11
+            type: gauge
+            help: PHY transmit rate in bit/s
+            indexes: *sta_indexes
+          - name: ubntStaRxRate
+            oid: 1.3.6.1.4.1.41112.1.4.7.1.12
+            type: gauge
+            help: PHY receive rate in bit/s
+            indexes: *sta_indexes
+          - name: ubntStaTxBytes
+            oid: 1.3.6.1.4.1.41112.1.4.7.1.13
+            type: counter
+            help: Bytes sent to the station
+            indexes: *sta_indexes
+          - name: ubntStaRxBytes
+            oid: 1.3.6.1.4.1.41112.1.4.7.1.14
+            type: counter
+            help: Bytes received from the station
+            indexes: *sta_indexes
+          - name: ubntStaConnTime
+            oid: 1.3.6.1.4.1.41112.1.4.7.1.15
+            type: gauge
+            help: Time associated, in hundredths of a second
+            indexes: *sta_indexes
+          - name: ubntStaLocalCINR
+            oid: 1.3.6.1.4.1.41112.1.4.7.1.16
+            type: gauge
+            help: Local CINR in dB (airMAX AC)
+            indexes: *sta_indexes
+          - name: ubntStaTxCapacity
+            oid: 1.3.6.1.4.1.41112.1.4.7.1.17
+            type: gauge
+            help: Estimated transmit capacity in kbit/s (airMAX AC)
+            indexes: *sta_indexes
+          - name: ubntStaRxCapacity
+            oid: 1.3.6.1.4.1.41112.1.4.7.1.18
+            type: gauge
+            help: Estimated receive capacity in kbit/s (airMAX AC)
+            indexes: *sta_indexes
+          - name: ubntStaTxAirtime
+            oid: 1.3.6.1.4.1.41112.1.4.7.1.19
+            type: gauge
+            help: Transmit airtime, percent (airMAX AC)
+            indexes: *sta_indexes
+          - name: ubntStaRxAirtime
+            oid: 1.3.6.1.4.1.41112.1.4.7.1.20
+            type: gauge
+            help: Receive airtime, percent (airMAX AC)
+            indexes: *sta_indexes
         timeout: 2s
         retries: 5
       ubiquiti_unifi:
@@ -392,3 +638,281 @@ data:
             help: The interface table
         timeout: 10s
         retries: 3
+      # FreeNAS 11.2 (FREENAS-MIB + UCD/HOST-RESOURCES). Generated with snmp-generator v0.30.1;
+      # ARC sizes are KiB, pool sizes are in zpoolAllocationUnits.
+      freenas:
+        walk:
+        - 1.3.6.1.2.1.25.3.3.1.2
+        - 1.3.6.1.4.1.2021.10.1.5
+        - 1.3.6.1.4.1.50536.1.1.1.1.10
+        - 1.3.6.1.4.1.50536.1.1.1.1.11
+        - 1.3.6.1.4.1.50536.1.1.1.1.2
+        - 1.3.6.1.4.1.50536.1.1.1.1.3
+        - 1.3.6.1.4.1.50536.1.1.1.1.4
+        - 1.3.6.1.4.1.50536.1.1.1.1.5
+        - 1.3.6.1.4.1.50536.1.1.1.1.6
+        - 1.3.6.1.4.1.50536.1.1.1.1.7
+        - 1.3.6.1.4.1.50536.1.1.1.1.8
+        - 1.3.6.1.4.1.50536.1.1.1.1.9
+        - 1.3.6.1.4.1.50536.1.4
+        - 1.3.6.1.4.1.50536.1.5
+        get:
+        - 1.3.6.1.2.1.25.1.1.0
+        - 1.3.6.1.4.1.2021.4.14.0
+        - 1.3.6.1.4.1.2021.4.15.0
+        - 1.3.6.1.4.1.2021.4.3.0
+        - 1.3.6.1.4.1.2021.4.4.0
+        - 1.3.6.1.4.1.2021.4.5.0
+        - 1.3.6.1.4.1.2021.4.6.0
+        metrics:
+        - name: hrSystemUptime
+          oid: 1.3.6.1.2.1.25.1.1
+          type: gauge
+          help: The amount of time since this host was last initialized - 1.3.6.1.2.1.25.1.1
+        - name: hrProcessorLoad
+          oid: 1.3.6.1.2.1.25.3.3.1.2
+          type: gauge
+          help: The average, over the last minute, of the percentage of time that this
+            processor was not idle - 1.3.6.1.2.1.25.3.3.1.2
+          indexes:
+          - labelname: hrDeviceIndex
+            type: gauge
+        - name: laLoadInt
+          oid: 1.3.6.1.4.1.2021.10.1.5
+          type: gauge
+          help: The 1,5 and 15 minute load averages as an integer - 1.3.6.1.4.1.2021.10.1.5
+          indexes:
+          - labelname: laIndex
+            type: gauge
+          scale: 0.01
+        - name: memBuffer
+          oid: 1.3.6.1.4.1.2021.4.14
+          type: gauge
+          help: The total amount of real or virtual memory currently allocated for use
+            as memory buffers - 1.3.6.1.4.1.2021.4.14
+        - name: memCached
+          oid: 1.3.6.1.4.1.2021.4.15
+          type: gauge
+          help: The total amount of real or virtual memory currently allocated for use
+            as cached memory - 1.3.6.1.4.1.2021.4.15
+        - name: memTotalSwap
+          oid: 1.3.6.1.4.1.2021.4.3
+          type: gauge
+          help: The total amount of swap space configured for this host. - 1.3.6.1.4.1.2021.4.3
+        - name: memAvailSwap
+          oid: 1.3.6.1.4.1.2021.4.4
+          type: gauge
+          help: The amount of swap space currently unused or available. - 1.3.6.1.4.1.2021.4.4
+        - name: memTotalReal
+          oid: 1.3.6.1.4.1.2021.4.5
+          type: gauge
+          help: The total amount of real/physical memory installed on this host. - 1.3.6.1.4.1.2021.4.5
+        - name: memAvailReal
+          oid: 1.3.6.1.4.1.2021.4.6
+          type: gauge
+          help: The amount of real/physical memory currently unused or available. - 1.3.6.1.4.1.2021.4.6
+        - name: zpoolReadBytes
+          oid: 1.3.6.1.4.1.50536.1.1.1.1.10
+          type: counter
+          help: The bandwidth of all read operations (including metadata), expressed as
+            units per second (averaged since system booted) - 1.3.6.1.4.1.50536.1.1.1.1.10
+          indexes:
+          - labelname: zpoolIndex
+            type: gauge
+          lookups:
+          - labels:
+            - zpoolIndex
+            labelname: zpoolDescr
+            oid: 1.3.6.1.4.1.50536.1.1.1.1.2
+            type: DisplayString
+          - labels: []
+            labelname: zpoolIndex
+        - name: zpoolWriteBytes
+          oid: 1.3.6.1.4.1.50536.1.1.1.1.11
+          type: counter
+          help: The bandwidth of all write operations, expressed as units per second (averaged
+            since system booted). - 1.3.6.1.4.1.50536.1.1.1.1.11
+          indexes:
+          - labelname: zpoolIndex
+            type: gauge
+          lookups:
+          - labels:
+            - zpoolIndex
+            labelname: zpoolDescr
+            oid: 1.3.6.1.4.1.50536.1.1.1.1.2
+            type: DisplayString
+          - labels: []
+            labelname: zpoolIndex
+        - name: zpoolAllocationUnits
+          oid: 1.3.6.1.4.1.50536.1.1.1.1.3
+          type: gauge
+          help: ' - 1.3.6.1.4.1.50536.1.1.1.1.3'
+          indexes:
+          - labelname: zpoolIndex
+            type: gauge
+          lookups:
+          - labels:
+            - zpoolIndex
+            labelname: zpoolDescr
+            oid: 1.3.6.1.4.1.50536.1.1.1.1.2
+            type: DisplayString
+          - labels: []
+            labelname: zpoolIndex
+        - name: zpoolSize
+          oid: 1.3.6.1.4.1.50536.1.1.1.1.4
+          type: gauge
+          help: ' - 1.3.6.1.4.1.50536.1.1.1.1.4'
+          indexes:
+          - labelname: zpoolIndex
+            type: gauge
+          lookups:
+          - labels:
+            - zpoolIndex
+            labelname: zpoolDescr
+            oid: 1.3.6.1.4.1.50536.1.1.1.1.2
+            type: DisplayString
+          - labels: []
+            labelname: zpoolIndex
+        - name: zpoolUsed
+          oid: 1.3.6.1.4.1.50536.1.1.1.1.5
+          type: gauge
+          help: ' - 1.3.6.1.4.1.50536.1.1.1.1.5'
+          indexes:
+          - labelname: zpoolIndex
+            type: gauge
+          lookups:
+          - labels:
+            - zpoolIndex
+            labelname: zpoolDescr
+            oid: 1.3.6.1.4.1.50536.1.1.1.1.2
+            type: DisplayString
+          - labels: []
+            labelname: zpoolIndex
+        - name: zpoolAvailable
+          oid: 1.3.6.1.4.1.50536.1.1.1.1.6
+          type: gauge
+          help: ' - 1.3.6.1.4.1.50536.1.1.1.1.6'
+          indexes:
+          - labelname: zpoolIndex
+            type: gauge
+          lookups:
+          - labels:
+            - zpoolIndex
+            labelname: zpoolDescr
+            oid: 1.3.6.1.4.1.50536.1.1.1.1.2
+            type: DisplayString
+          - labels: []
+            labelname: zpoolIndex
+        - name: zpoolHealth
+          oid: 1.3.6.1.4.1.50536.1.1.1.1.7
+          type: gauge
+          help: The current health of the containing pool, as reported by zpool status.
+            - 1.3.6.1.4.1.50536.1.1.1.1.7
+          indexes:
+          - labelname: zpoolIndex
+            type: gauge
+          lookups:
+          - labels:
+            - zpoolIndex
+            labelname: zpoolDescr
+            oid: 1.3.6.1.4.1.50536.1.1.1.1.2
+            type: DisplayString
+          - labels: []
+            labelname: zpoolIndex
+          enum_values:
+            0: online
+            1: degraded
+            2: faulted
+            3: offline
+            4: unavail
+            5: removed
+        - name: zpoolReadOps
+          oid: 1.3.6.1.4.1.50536.1.1.1.1.8
+          type: counter
+          help: The number of read I/O operations sent to the pool or device, including
+            metadata requests (averaged since system booted). - 1.3.6.1.4.1.50536.1.1.1.1.8
+          indexes:
+          - labelname: zpoolIndex
+            type: gauge
+          lookups:
+          - labels:
+            - zpoolIndex
+            labelname: zpoolDescr
+            oid: 1.3.6.1.4.1.50536.1.1.1.1.2
+            type: DisplayString
+          - labels: []
+            labelname: zpoolIndex
+        - name: zpoolWriteOps
+          oid: 1.3.6.1.4.1.50536.1.1.1.1.9
+          type: counter
+          help: The number of write I/O operations sent to the pool or device (averaged
+            since system booted). - 1.3.6.1.4.1.50536.1.1.1.1.9
+          indexes:
+          - labelname: zpoolIndex
+            type: gauge
+          lookups:
+          - labels:
+            - zpoolIndex
+            labelname: zpoolDescr
+            oid: 1.3.6.1.4.1.50536.1.1.1.1.2
+            type: DisplayString
+          - labels: []
+            labelname: zpoolIndex
+        - name: zfsArcSize
+          oid: 1.3.6.1.4.1.50536.1.4.1
+          type: gauge
+          help: ' - 1.3.6.1.4.1.50536.1.4.1'
+        - name: zfsArcMeta
+          oid: 1.3.6.1.4.1.50536.1.4.2
+          type: gauge
+          help: ' - 1.3.6.1.4.1.50536.1.4.2'
+        - name: zfsArcData
+          oid: 1.3.6.1.4.1.50536.1.4.3
+          type: gauge
+          help: ' - 1.3.6.1.4.1.50536.1.4.3'
+        - name: zfsArcHits
+          oid: 1.3.6.1.4.1.50536.1.4.4
+          type: counter
+          help: ' - 1.3.6.1.4.1.50536.1.4.4'
+        - name: zfsArcMisses
+          oid: 1.3.6.1.4.1.50536.1.4.5
+          type: counter
+          help: ' - 1.3.6.1.4.1.50536.1.4.5'
+        - name: zfsArcC
+          oid: 1.3.6.1.4.1.50536.1.4.6
+          type: gauge
+          help: ' - 1.3.6.1.4.1.50536.1.4.6'
+        - name: zfsArcP
+          oid: 1.3.6.1.4.1.50536.1.4.7
+          type: gauge
+          help: ' - 1.3.6.1.4.1.50536.1.4.7'
+        - name: zfsArcCacheHitRatio
+          oid: 1.3.6.1.4.1.50536.1.4.9
+          type: DisplayString
+          help: Arc Cache Hit Ration Percentage - 1.3.6.1.4.1.50536.1.4.9
+          regex_extracts:
+            "":
+            - value: $1
+              regex: ^(?:^(.+)$)$
+        - name: zfsL2ArcHits
+          oid: 1.3.6.1.4.1.50536.1.5.1
+          type: counter
+          help: ' - 1.3.6.1.4.1.50536.1.5.1'
+        - name: zfsL2ArcMisses
+          oid: 1.3.6.1.4.1.50536.1.5.2
+          type: counter
+          help: ' - 1.3.6.1.4.1.50536.1.5.2'
+        - name: zfsL2ArcRead
+          oid: 1.3.6.1.4.1.50536.1.5.3
+          type: counter
+          help: ' - 1.3.6.1.4.1.50536.1.5.3'
+        - name: zfsL2ArcWrite
+          oid: 1.3.6.1.4.1.50536.1.5.4
+          type: counter
+          help: ' - 1.3.6.1.4.1.50536.1.5.4'
+        - name: zfsL2ArcSize
+          oid: 1.3.6.1.4.1.50536.1.5.5
+          type: gauge
+          help: ' - 1.3.6.1.4.1.50536.1.5.5'
+        retries: 3
+        timeout: 5s

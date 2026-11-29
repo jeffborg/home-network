@@ -34,35 +34,34 @@ spec:
               }]
           nodeSelector:
             feature.node.kubernetes.io/custom-vlan58: 'true'
-        # Swap glibc malloc for jemalloc: glibc holds freed memory in the plugin processes.
-        # Installed once and cached on the PVC per arch; if it fails, ld.so ignores the preload.
+        # HomeKit loops silence.mp4 as audio for cameras without it, unthrottled. When the video
+        # stalls mid-recording, ffmpeg buffers that audio without bound and OOMs the pod.
+        # Pace the loop with -re. Plugin updates re-extract an unpatched copy until the next restart.
         initContainers:
-          jemalloc:
+          homekit-patch:
             image:
-              # Matches the noble base of the scrypted image.
-              repository: ubuntu
-              tag: noble
+              repository: koush/scrypted
+              tag: v0.148.12-noble-lite
               pullPolicy: IfNotPresent
             command:
               - sh
               - -c
               - |
-                d=/server/volume/.jemalloc/$(uname -m)
-                if [ ! -f "$d/libjemalloc.so.2" ]; then
-                  apt-get update -qq && apt-get install -y -qq --no-install-recommends libjemalloc2 \
-                    && mkdir -p "$d" && cp /usr/lib/*-linux-gnu/libjemalloc.so.2 "$d/"
-                fi
-                cp "$d/libjemalloc.so.2" /jemalloc/ || echo "jemalloc unavailable, using glibc malloc"
+                f=/server/volume/plugins/@scrypted/homekit/zip/unzipped/main.nodejs.js
+                if [ ! -f "$f" ]; then echo "homekit not installed yet"
+                elif grep -q '"-re","-stream_loop","-1","-i"' "$f"; then echo "already patched"
+                elif grep -q '"-stream_loop","-1","-i"' "$f"; then
+                  sed -i 's/"-stream_loop","-1","-i"/"-re","-stream_loop","-1","-i"/' "$f" && echo "patched"
+                else echo "pattern not found, homekit left unpatched"; fi
         containers:
           app:
             nameOverride: scrypted
             image:
               repository: koush/scrypted
-              tag: v0.148.5-noble-lite
+              tag: v0.148.12-noble-lite
               pullPolicy: IfNotPresent
             env:
               TZ: Australia/Sydney
-              LD_PRELOAD: /jemalloc/libjemalloc.so.2
             ports:
               - name: http
                 containerPort: 11080
@@ -143,7 +142,3 @@ spec:
         retain: true
         globalMounts:
           - path: /server/volume
-      jemalloc:
-        type: emptyDir
-        globalMounts:
-          - path: /jemalloc

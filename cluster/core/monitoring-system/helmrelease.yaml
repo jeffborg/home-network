@@ -10,7 +10,7 @@ spec:
     spec:
       # renovate: registryUrl=https://prometheus-community.github.io/helm-charts
       chart: kube-prometheus-stack
-      version: 93.9.0
+      version: 94.2.0
       sourceRef:
         kind: HelmRepository
         name: prometheus-community
@@ -141,6 +141,10 @@ spec:
         # trade for data that can simply be rebuilt. Requires #3063.
         storageSpec:
           volumeClaimTemplate:
+            metadata:
+              # Full by design (retentionSize); prometheus-storage rules cover it.
+              labels:
+                excluded_from_alerts: "true"
             spec:
               storageClassName: local-lvm
               accessModes:
@@ -150,15 +154,13 @@ spec:
                   storage: 20Gi
 
     alertmanager:
-      # Delivery goes through the cluster's own postfix relay
-      # (network/smtp-mail), which already holds the SES credentials and
-      # advertises no AUTH — so Alertmanager needs no secret of its own, which
-      # is why email beats a Slack webhook here.
+      # Email via the in-cluster postfix relay (network/smtp-mail) is the audit
+      # trail; Pushover pages the phone. Keys come from the alertmanager-notify
+      # secret, mounted under /etc/alertmanager/secrets/.
       #
-      # This replaces the chart's default config wholesale, so the parts of it
-      # that matter are reproduced: the inhibit rules, and routing Watchdog to
-      # a null receiver. Watchdog fires permanently by design (it is the
-      # dead-man's switch), so it must never reach a real receiver.
+      # This replaces the chart's default config wholesale, so the inhibit
+      # rules are reproduced here. Watchdog fires permanently by design: it goes
+      # only to the external healthchecks.io dead-man's switch.
       config:
         global:
           resolve_timeout: 5m
@@ -194,6 +196,37 @@ spec:
             equal: ['namespace']
           - target_matchers:
               - 'alertname = InfoInhibitor'
+          # A dropped airMAX link is the root cause; mute what it takes down with it.
+          - source_matchers:
+              - 'alertname = AirmaxLinkDown'
+            target_matchers:
+              - 'alertname =~ SNMPDeviceDown|AirmaxEthernet.*|AirmaxSignalWeak|AirmaxCapacityLow|AirmaxLinkQualityLow|AirmaxReconnected'
+            equal: ['link']
+          - source_matchers:
+              - 'alertname = SNMPDeviceDown'
+            target_matchers:
+              - 'alertname = TargetDown'
+            equal: ['job']
+          # UniFi APs behind each link, by AP name. A dead radio ethernet cuts
+          # the site off just as surely as a dropped link.
+          - source_matchers:
+              - 'alertname =~ AirmaxLinkDown|AirmaxEthernetDown|SNMPDeviceDown'
+              - 'link = sam'
+            target_matchers:
+              - 'alertname =~ Unifi.*'
+              - 'name =~ Sam|Sam kitchen'
+          - source_matchers:
+              - 'alertname =~ AirmaxLinkDown|AirmaxEthernetDown|SNMPDeviceDown'
+              - 'link = dad'
+            target_matchers:
+              - 'alertname =~ Unifi.*'
+              - 'name = Dad'
+          - source_matchers:
+              - 'alertname =~ AirmaxLinkDown|AirmaxEthernetDown|SNMPDeviceDown'
+              - 'link = dad'
+            target_matchers:
+              - 'alertname = FrigateCameraDown'
+              - 'camera_name =~ dad_.*'
         route:
           group_by: ['namespace', 'alertname']
           group_wait: 30s
@@ -201,16 +234,64 @@ spec:
           repeat_interval: 12h
           receiver: email
           routes:
-            # Always first: the dead-man's switch must stay silent.
-            - receiver: 'null'
+            # Always first: Watchdog must never page. A missed ping raises the
+            # alarm at healthchecks.io, so it also catches a dead cluster.
+            - receiver: healthchecks
               matchers:
                 - alertname = "Watchdog"
-            - receiver: email
+              group_wait: 0s
+              group_interval: 1m
+              repeat_interval: 1m
+            # Everything else is copied to Slack as history, then routed on.
+            - receiver: slack
+              matchers:
+                - alertname != "Watchdog"
+              continue: true
+            - receiver: pager
               matchers:
                 - severity = "critical"
               repeat_interval: 1h
+            - receiver: pager
+              matchers:
+                - severity = "warning"
         receivers:
-          - name: 'null'
+          - name: healthchecks
+            webhook_configs:
+              - url_file: /etc/alertmanager/secrets/alertmanager-notify/healthchecks-url
+                # A resolved Watchdog means Prometheus stopped; it must not ping.
+                send_resolved: false
+          - name: slack
+            slack_configs:
+              - api_url_file: /etc/alertmanager/secrets/alertmanager-notify/slack-webhook-url
+                send_resolved: true
+                color: '{{ if eq .Status "firing" }}{{ if eq .CommonLabels.severity "critical" }}danger{{ else }}warning{{ end }}{{ else }}good{{ end }}'
+                title: '[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }} ({{ .Alerts | len }})'
+                # Matches the email detail: summary, description, labels, and links.
+                text: |-
+                  {{ range .Alerts -}}
+                  *{{ or .Annotations.summary .Labels.alertname }}*
+                  {{ with .Annotations.description }}{{ . }}
+                  {{ end -}}
+                  {{ range .Labels.SortedPairs }}{{ if not (match "^(alertname|prometheus)$" .Name) }}`{{ .Name }}={{ .Value }}` {{ end }}{{ end }}
+                  <{{ .GeneratorURL }}|Source>{{ with .Annotations.runbook_url }} · <{{ . }}|Runbook>{{ end }}
+
+                  {{ end }}
+          - name: pager
+            email_configs:
+              - to: jeffrey@${EXTERNAL_DOMAIN}
+                send_resolved: true
+                headers:
+                  subject: '[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }} ({{ .Alerts | len }}) — home cluster'
+            pushover_configs:
+              - user_key_file: /etc/alertmanager/secrets/alertmanager-notify/pushover-user-key
+                token_file: /etc/alertmanager/secrets/alertmanager-notify/pushover-token
+                send_resolved: true
+                title: '[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }} ({{ .Alerts | len }})'
+                # Emergency (repeats until acknowledged) only for firing criticals.
+                priority: '{{ if and (eq .Status "firing") (eq .CommonLabels.severity "critical") }}2{{ else }}0{{ end }}'
+                retry: 2m
+                # Matches the critical repeat_interval, so a stale emergency dies first.
+                expire: 1h
           - name: email
             email_configs:
               - to: jeffrey@${EXTERNAL_DOMAIN}
@@ -240,6 +321,8 @@ spec:
               - alertmanager.${BASE_DOMAIN}
       alertmanagerSpec:
         externalUrl: https://alertmanager.${BASE_DOMAIN}
+        secrets:
+          - alertmanager-notify
         # Stays on Longhorn: 2Gi of low-churn data, and silences are worth
         # replicating.
         storage:
@@ -274,6 +357,21 @@ spec:
         passwordKey: admin-password
       # Supplies GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET.
       envFromSecret: grafana-oidc
+      # Infinity reads Alertmanager's API, the only source that knows about
+      # silences; ALERTS in Prometheus and the alertmanager_alerts gauge don't.
+      # Unpinned: pluginsAutoUpdate upgrades it anyway, and a pin made every
+      # start downgrade then re-upgrade it mid datasource provisioning.
+      plugins:
+        - yesoreyeram-infinity-datasource
+      additionalDataSources:
+        - name: Alertmanager API
+          type: yesoreyeram-infinity-datasource
+          uid: alertmanager-api
+          access: proxy
+          url: http://kube-prometheus-stack-alertmanager.monitoring-system:9093
+          jsonData:
+            allowedHosts:
+              - http://kube-prometheus-stack-alertmanager.monitoring-system:9093
       extraSecretMounts:
         # Grafana talks to Authelia over its real hostname, so it has to trust
         # the internal CA. Taken from the certificate this namespace already
@@ -365,8 +463,6 @@ spec:
       extraArgs:
         - --collector.thermal_zone
         - --collector.hwmon
-        - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/.+)($|/)
-        - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs)$
     # Flux 2.5 stopped exporting gotk_reconcile_condition and gotk_suspend_status
     # from the controllers -- helm-controller v1.2.0 serves only
     # gotk_reconcile_duration_seconds_*. That silently blanked every Flux alert
@@ -374,6 +470,9 @@ spec:
     # Upstream's replacement is this kube-state-metrics custom-resource config,
     # which rebuilds the same signal as gotk_resource_info{ready,stalled,suspended}.
     kube-state-metrics:
+      # Feeds the upstream excluded_from_alerts opt-out in the PVC alerts.
+      metricLabelsAllowlist:
+        - persistentvolumeclaims=[excluded_from_alerts]
       rbac:
         # kube-state-metrics reads these through the apiserver, so it needs its
         # own grant -- the chart's built-in rules cover core resources only.

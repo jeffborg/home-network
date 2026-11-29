@@ -6,6 +6,8 @@ Manage home Kubernetes cluster and associated infrastructure using Terraform and
 
 Tools required: `terraform`, `kubectl`, `helm`, `flux` CLI.
 
+`.mcp.json` runs the Flux Operator MCP server read-only (`brew install controlplaneio-fluxcd/tap/flux-operator-mcp`); pinned to the `home` context, reading `~/.kube/config`.
+
 ## Build & Deploy
 
 ### Flux CD (Kubernetes GitOps)
@@ -40,3 +42,4 @@ This repository uses Flux CD for GitOps management of Kubernetes resources. All 
 
 *   **Certificates:** Certificates may need to be disabled or handled carefully before Helm charts are installed, as noted in `README.md`.
 *   **Terraform State:** Ensure correct `terraform.tfvars` or environment variables for target state.
+*   **Flux substitution is strict:** any `${...}` under `cluster/core` or `cluster/apps` that isn't a cluster variable (a Grafana `${__url_time_range}`, a shell `${1}`) fails the whole Kustomization, and `apps` waits on `core`. Escape it as `$${...}` or use the unbraced `$var`; run `scripts/check-flux-substitution.sh` (CI does too).
