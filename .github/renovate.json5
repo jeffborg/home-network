@@ -276,7 +276,7 @@
       matchDepNames: [
         'k3s',
       ],
-      allowedVersions: '/^v1\\.35\\./',
+      allowedVersions: '/^v1\\.36\\./',
     },
     {
       // The operator only installs Flux versions it embeds, so a flux2 bump
