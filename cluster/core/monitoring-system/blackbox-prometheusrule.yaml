@@ -1,0 +1,63 @@
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: blackbox
+  namespace: monitoring-system
+spec:
+  groups:
+    - name: blackbox
+      rules:
+        - alert: MqttBrokerUnreachable
+          expr: probe_success{job="blackbox-mqtt"} == 0
+          for: 3m
+          labels:
+            severity: critical
+          annotations:
+            summary: 'MQTT broker is not accepting connections on {{ $labels.instance }}'
+            description: 'An MQTT CONNECT through DNS and the LoadBalancer got no CONNACK. Devices outside the cluster cannot publish.'
+        - alert: OcppEndpointUnreachable
+          expr: probe_success{job="blackbox-ocpp"} == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: 'evcc OCPP endpoint is not reachable through traefik'
+            description: 'The charger cannot reconnect to evcc. A 404 means traefik lost the route; a timeout or 5xx means evcc itself.'
+        # Most hosts failing together is traefik, the gateway or DNS, not the apps.
+        - alert: IngressMostlyDown
+          expr: avg by (path) (probe_success{job="blackbox-https"}) < 0.5
+          for: 3m
+          labels:
+            severity: critical
+          annotations:
+            summary: 'Most sampled hosts on the {{ $labels.path }} path are failing'
+            description: 'Check traefik, the Gateway and its certificate before the individual apps.'
+        - alert: HttpsProbeFailed
+          expr: probe_success{job="blackbox-https"} == 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: '{{ $labels.instance }} is not answering over HTTPS'
+            description: 'A TLS verification failure here usually means traefik is serving its default self-signed certificate.'
+        - alert: PublicDnsRecordWrong
+          expr: probe_success{job="blackbox-dns-public"} == 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'Public DNS no longer points the external hosts at the port-forward'
+            description: 'Resolved via a public resolver, so this is the record the internet sees. Check external-dns and the DNS provider.'
+
+    # An expression matching no series looks like good health (#3307).
+    - name: blackbox-meta
+      rules:
+        - alert: BlackboxProbesMissing
+          expr: absent(probe_success{job="blackbox-mqtt"}) or absent(probe_success{job="blackbox-https"})
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'Blackbox probes are producing no results'
+            description: 'Every blackbox alert is silently inert. Check the blackbox-exporter Deployment and the Probe resources in monitoring-system.'

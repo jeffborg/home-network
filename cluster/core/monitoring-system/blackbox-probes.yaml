@@ -1,0 +1,90 @@
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: blackbox-mqtt
+  namespace: monitoring-system
+spec:
+  jobName: blackbox-mqtt
+  interval: 60s
+  module: mqtt_connect
+  prober:
+    url: blackbox-exporter:9115
+  targets:
+    staticConfig:
+      static:
+        - mqtt.${BASE_DOMAIN}:1883
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: blackbox-ocpp
+  namespace: monitoring-system
+spec:
+  jobName: blackbox-ocpp
+  interval: 60s
+  module: ocpp_websocket
+  prober:
+    url: blackbox-exporter:9115
+  targets:
+    staticConfig:
+      static:
+        - https://ocpp.evcc.${BASE_DOMAIN}/blackbox-probe
+---
+# A sample, not every host: a traefik or gateway failure takes them all down together.
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: blackbox-https-internal
+  namespace: monitoring-system
+spec:
+  jobName: blackbox-https
+  interval: 60s
+  module: https_internal_ca
+  prober:
+    url: blackbox-exporter:9115
+  targets:
+    staticConfig:
+      labels:
+        path: ingress
+      static:
+        - https://homeassistant.${BASE_DOMAIN}/
+        - https://evcc.${BASE_DOMAIN}/
+        - https://frigate.${BASE_DOMAIN}/
+        - https://longhorn.${BASE_DOMAIN}/
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: blackbox-https-external
+  namespace: monitoring-system
+spec:
+  jobName: blackbox-https
+  interval: 60s
+  module: https_public_ca
+  prober:
+    url: blackbox-exporter:9115
+  targets:
+    staticConfig:
+      labels:
+        path: gateway
+      static:
+        - https://start.${EXTERNAL_DOMAIN}/
+        - https://homeassistant.${EXTERNAL_DOMAIN}/
+        - https://photos.${EXTERNAL_DOMAIN}/
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: blackbox-dns-public
+  namespace: monitoring-system
+spec:
+  jobName: blackbox-dns-public
+  interval: 300s
+  module: dns_public_cname
+  prober:
+    url: blackbox-exporter:9115
+  targets:
+    staticConfig:
+      static:
+        - 1.1.1.1
