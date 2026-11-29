@@ -6,16 +6,15 @@ metadata:
   namespace: monitoring-system
 spec:
   groups:
-    # longhorn_volume_robustness: 0=unknown (detached, no workload -- 11 of ours
-    # sit here permanently and are NOT a problem), 1=healthy, 2=degraded,
-    # 3=faulted. It already carries `pvc` and `pvc_namespace` labels, so no join
-    # with kube-state-metrics is needed to name the workload.
+    # longhorn_volume_robustness is one-hot: a series per `state`
+    # (unknown/healthy/degraded/faulted), 1 for the current one. It used to be a
+    # 0-3 enum, and `== 2` silently stopped matching. `unknown` = detached, fine.
     - name: longhorn-volumes
       rules:
         # No healthy replica left. The volume is unavailable, not merely at
         # reduced redundancy.
         - alert: LonghornVolumeFaulted
-          expr: max by (pvc_namespace, pvc, volume) (longhorn_volume_robustness) == 3
+          expr: max by (pvc_namespace, pvc, volume) (longhorn_volume_robustness{state="faulted"}) == 1
           for: 2m
           labels:
             severity: critical
@@ -29,7 +28,7 @@ spec:
         # concurrent-replica-rebuild-per-node-limit=2. Anything shorter pages on
         # every planned upgrade and trains you to ignore it.
         - alert: LonghornVolumeDegraded
-          expr: max by (pvc_namespace, pvc, volume) (longhorn_volume_robustness) == 2
+          expr: max by (pvc_namespace, pvc, volume) (longhorn_volume_robustness{state="degraded"}) == 1
           for: 1h
           labels:
             severity: warning
@@ -42,7 +41,7 @@ spec:
         # degraded volume that has not recovered in 6h is not rebuilding, it is
         # stuck, and no amount of waiting fixes it.
         - alert: LonghornVolumeDegradedStuck
-          expr: max by (pvc_namespace, pvc, volume) (longhorn_volume_robustness) == 2
+          expr: max by (pvc_namespace, pvc, volume) (longhorn_volume_robustness{state="degraded"}) == 1
           for: 6h
           labels:
             severity: critical
@@ -112,10 +111,10 @@ spec:
     - name: longhorn-meta
       rules:
         - alert: LonghornMetricsMissing
-          expr: absent(longhorn_volume_robustness)
+          expr: absent(longhorn_volume_robustness{state="degraded"})
           for: 30m
           labels:
             severity: warning
           annotations:
             summary: 'Longhorn is exporting no volume metrics'
-            description: 'longhorn_volume_robustness has no series, so every alert in this file is silently inert. Check the longhorn-prometheus-servicemonitor in longhorn-system and that longhorn-manager is serving :9500/metrics.'
+            description: 'longhorn_volume_robustness{state="degraded"} has no series (scrape gone, or the metric format changed again), so every alert in this file is silently inert. Check the longhorn-prometheus-servicemonitor in longhorn-system and that longhorn-manager is serving :9500/metrics.'
