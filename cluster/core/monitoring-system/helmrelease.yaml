@@ -458,6 +458,17 @@ spec:
             - action: replace
               sourceLabels: [__meta_kubernetes_pod_node_name]
               targetLabel: instance
+          # PVC mounts are kept for readonly/device_error only; sizes come from
+          # kubelet_volume_stats, and keeping them would fire every NodeFilesystem* alert per PVC.
+          metricRelabelings:
+            - action: drop
+              sourceLabels: [__name__, mountpoint]
+              regex: 'node_filesystem_(avail_bytes|free_bytes|size_bytes|files|files_free|mount_info);/var/lib/kubelet/.+'
+      # Chart default minus the blanket var/lib/kubelet exclusion: CSI PVC mounts
+      # (kubernetes.io~csi) are let through so a read-only remount is visible per PVC.
+      defaultArgs:
+        - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run/containerd/.+|var/lib/docker/.+|var/lib/kubelet/(plugins|pods/[^/]+/(volume-subpaths|volumes/kubernetes\.io~[^c][^/]*)))($|/)
+        - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs|erofs)$
       # Hardware metrics: hwmon temperatures, and fan RPM where the board
       # exposes one.
       extraArgs:
