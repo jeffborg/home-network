@@ -85,6 +85,9 @@ configMapGenerator:
   - name: grafana-dashboard-freenas
     files:
       - dashboards/freenas.json
+  - name: grafana-dashboard-longhorn
+    files:
+      - dashboards/longhorn.json
 generatorOptions:
   disableNameSuffixHash: true
   labels:
