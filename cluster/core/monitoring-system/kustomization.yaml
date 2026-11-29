@@ -26,6 +26,7 @@ resources:
   - freenas-prometheusrule.yaml
   - unifi-prometheusrule.yaml
   - prometheus-storage-prometheusrule.yaml
+  - cert-manager-prometheusrule.yaml
   - snmp-exporter-configmap.yaml
   - snmp-scrapeconfig-ubiquiti.yaml
   - snmp-scrapeconfig-avaya.yaml

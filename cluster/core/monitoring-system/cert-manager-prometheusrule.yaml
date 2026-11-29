@@ -1,0 +1,46 @@
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: cert-manager
+  namespace: monitoring-system
+spec:
+  groups:
+    # exported_namespace is the Certificate's namespace; namespace is cert-manager's own.
+    - name: cert-manager
+      rules:
+        # Earliest signal: most certs renew 30d before expiry, so this fires weeks ahead of an outage.
+        - alert: CertManagerRenewalOverdue
+          expr: max by (exported_namespace, name) (time() - certmanager_certificate_renewal_timestamp_seconds) > 0
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: 'Certificate {{ $labels.exported_namespace }}/{{ $labels.name }} is past its renewal time and has not renewed'
+            description: 'Check `kubectl describe certificate -n {{ $labels.exported_namespace }} {{ $labels.name }}` and its CertificateRequest for the issuer error.'
+        - alert: CertManagerCertificateNotReady
+          expr: max by (exported_namespace, name, condition) (certmanager_certificate_ready_status{condition!="True"}) == 1
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'Certificate {{ $labels.exported_namespace }}/{{ $labels.name }} is not Ready ({{ $labels.condition }})'
+        - alert: CertManagerCertificateExpiringSoon
+          expr: max by (exported_namespace, name) (certmanager_certificate_expiration_timestamp_seconds - time()) < 7 * 86400
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: 'Certificate {{ $labels.exported_namespace }}/{{ $labels.name }} expires in {{ $value | humanizeDuration }}'
+
+    # An expression matching no series looks like good health (#3307).
+    - name: cert-manager-meta
+      rules:
+        - alert: CertManagerMetricsMissing
+          expr: absent(certmanager_certificate_expiration_timestamp_seconds)
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'cert-manager is exporting no certificate metrics'
+            description: 'Every cert-manager alert is silently inert. Check the cert-manager ServiceMonitor and that the controller is serving :9402/metrics.'
