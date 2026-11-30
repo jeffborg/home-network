@@ -88,6 +88,9 @@ configMapGenerator:
   - name: grafana-dashboard-longhorn
     files:
       - dashboards/longhorn.json
+  - name: grafana-dashboard-evcc
+    files:
+      - dashboards/evcc.json
 generatorOptions:
   disableNameSuffixHash: true
   labels:
