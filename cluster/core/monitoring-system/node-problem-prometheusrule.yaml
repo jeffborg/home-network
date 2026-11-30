@@ -31,7 +31,7 @@ spec:
             severity: critical
           annotations:
             summary: 'Node {{ $labels.node }} has a read-only filesystem'
-            description: 'The root filesystem has been remounted read-only. Longhorn replicas on this node will fail and pods cannot write.'
+            description: 'The kernel remounted a filesystem read-only -- the root disk or a PVC device (see PersistentVolumeReadOnly for which). The condition latches until node-problem-detector restarts.'
         - alert: NodeXfsShutdown
           expr: max by (node) (kube_node_status_condition{condition="XfsShutdown",status="true"}) == 1
           for: 2m
@@ -57,6 +57,26 @@ spec:
             summary: 'Node {{ $labels.node }} has a corrupt overlay2 layer'
             description: 'Image layers on this node are corrupt; new pods scheduled here may fail to start.'
 
+    # Longhorn usually still reports such a volume healthy, so this is the only per-PVC signal.
+    - name: persistent-volumes
+      rules:
+        - alert: PersistentVolumeReadOnly
+          expr: |
+            max by (namespace, persistentvolumeclaim, instance) (
+              label_replace(
+                node_filesystem_readonly{mountpoint=~".*/kubernetes\\.io~csi/[^/]+/mount"},
+                "volumename", "$1", "mountpoint", ".*/kubernetes\\.io~csi/([^/]+)/mount"
+              )
+              * on (volumename) group_left (namespace, persistentvolumeclaim)
+              kube_persistentvolumeclaim_info
+            ) == 1
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: 'PVC {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} is mounted read-only on {{ $labels.instance }}'
+            description: 'Its filesystem was remounted read-only (usually ext4 errors=remount-ro). The pod keeps running but cannot write; restart it to remount, and check dmesg on the node for the cause.'
+
     # The lesson from the Flux metrics outage (#3307): an expression that matches
     # no series looks exactly like good health. Both data paths get a watchdog, so
     # losing either one is visible rather than silently fail-open.
@@ -78,6 +98,23 @@ spec:
           annotations:
             summary: 'node-problem-detector node conditions have disappeared'
             description: 'kube_node_status_condition no longer reports KernelDeadlock, so the condition-based alerts above cannot fire. Either the DaemonSet is gone or kube-state-metrics stopped reporting node conditions.'
+        # Each monitor file adds its own conditions; KernelDeadlock alone missed readonly-monitor.json never loading.
+        - alert: NodeProblemDetectorReadonlyMonitorMissing
+          expr: absent(kube_node_status_condition{condition="ReadonlyFilesystem"})
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'node-problem-detector is not reporting ReadonlyFilesystem'
+            description: 'readonly-monitor.json is not loaded, so NodeFilesystemReadOnly cannot fire. Check settings.log_monitors in the node-problem-detector HelmRelease.'
+        - alert: PersistentVolumeMountMetricsMissing
+          expr: absent(node_filesystem_readonly{mountpoint=~".*/kubernetes\\.io~csi/[^/]+/mount"})
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'node-exporter is exporting no PVC mounts'
+            description: 'PersistentVolumeReadOnly cannot fire. Check the mount-points-exclude override in the kube-prometheus-stack HelmRelease defaultArgs.'
         - alert: NodeProblemDetectorNotRunningEverywhere
           expr: kube_daemonset_status_number_ready{daemonset="node-problem-detector",namespace="util-system"} < kube_daemonset_status_desired_number_scheduled{daemonset="node-problem-detector",namespace="util-system"}
           for: 30m

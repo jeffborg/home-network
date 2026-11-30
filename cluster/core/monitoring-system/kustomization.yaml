@@ -5,6 +5,9 @@ namespace: monitoring-system
 resources:
   - oauth2-proxy-secret.sops.yaml
   - alertmanager-notify.sops.yaml
+  - unpoller-secret.sops.yaml
+  - ipmi-exporter-secret.sops.yaml
+  - airos-exporter-secret.sops.yaml
   - helmrelease.yaml
   - loki.yaml
   - alloy.yaml
@@ -17,13 +20,23 @@ resources:
   - node-problem-prometheusrule.yaml
   - longhorn-prometheusrule.yaml
   - postgres-prometheusrule.yaml
+  - idrac-prometheusrule.yaml
   - node-hardware-prometheusrule.yaml
   - snmp-prometheusrule.yaml
+  - freenas-prometheusrule.yaml
+  - unifi-prometheusrule.yaml
+  - prometheus-storage-prometheusrule.yaml
+  - cert-manager-prometheusrule.yaml
   - snmp-exporter-configmap.yaml
   - snmp-scrapeconfig-ubiquiti.yaml
   - snmp-scrapeconfig-avaya.yaml
+  - snmp-scrapeconfig-freenas.yaml
   - smartctl-exporter.yaml
   - snmp-exporter.yaml
+  - unpoller.yaml
+  - airos-exporter.yaml
+  - ipmi-exporter.yaml
+  - snmp-scrapeconfig-idrac.yaml
   - oauth2-proxy.yaml
   - oauth2-proxy-ingress.yaml
   - oauth2-xhr-ingressroute.yaml
@@ -48,6 +61,9 @@ configMapGenerator:
   - name: grafana-dashboard-velero
     files:
       - dashboards/velero.json
+  - name: grafana-dashboard-idrac-r710
+    files:
+      - dashboards/idrac-r710.json
   - name: grafana-dashboard-cert-manager
     files:
       - dashboards/cert-manager.json
@@ -60,9 +76,21 @@ configMapGenerator:
   - name: grafana-dashboard-airmax-links
     files:
       - dashboards/airmax-links.json
+  - name: grafana-dashboard-unifi
+    files:
+      - dashboards/unifi.json
   - name: grafana-dashboard-cloudnative-pg
     files:
       - dashboards/cloudnative-pg.json
+  - name: grafana-dashboard-freenas
+    files:
+      - dashboards/freenas.json
+  - name: grafana-dashboard-longhorn
+    files:
+      - dashboards/longhorn.json
+  - name: grafana-dashboard-evcc
+    files:
+      - dashboards/evcc.json
 generatorOptions:
   disableNameSuffixHash: true
   labels:
