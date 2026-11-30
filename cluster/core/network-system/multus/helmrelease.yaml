@@ -12,7 +12,7 @@ spec:
       # multus v4.3.1. Read the appVersion, not the chart version, when bumping.
       # renovate: registryUrl=https://rke2-charts.rancher.io
       chart: rke2-multus
-      version: v4.3.118
+      version: 4.3.208
       sourceRef:
         kind: HelmRepository
         name: rke2-charts
