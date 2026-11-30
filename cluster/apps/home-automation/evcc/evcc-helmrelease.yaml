@@ -61,6 +61,9 @@ spec:
               - '--config'
               - '/config/evcc.yaml'
               - '--profile'
+              # /metrics on :7070: Go/process stats plus evcc_http_request_* per
+              # outbound host (charger, inverter, cloud APIs).
+              - '--metrics'
             env:
               TZ: "Australia/Sydney"
               EVCC_DATABASE_DSN: /config/.evcc/evcc.db
@@ -127,6 +130,14 @@ spec:
           codeserver:
             port: 12321
             primary: true
+    serviceMonitor:
+      evcc:
+        service:
+          identifier: evcc
+        endpoints:
+          - port: http
+            path: /metrics
+            interval: 60s
     ingress:
       # The three ingress keys reproduce the live names exactly: `evcc`,
       # `evcc-ocpp` and `evcc-codeserver`. That is not cosmetic -- cert-manager's
