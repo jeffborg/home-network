@@ -57,3 +57,25 @@ spec:
           annotations:
             summary: "FreeNAS rebooted {{ $value | humanizeDuration }} ago"
             description: "Unplanned? Check the iDRAC SEL and the NAS syslog in Loki."
+        # Physical NICs only; the bridges/epairs/vnet report meaningless speeds.
+        - alert: FreeNASLinkSlow
+          expr: |
+            (ifSpeed{job="snmp-freenas",ifDescr=~"bce[0-9]+"} < 1e9)
+            and on(instance, ifIndex) (ifOperStatus{job="snmp-freenas"} == 1)
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "FreeNAS {{ $labels.ifDescr }} negotiated {{ $value | humanize }}b/s"
+            description: "Below 1 Gb/s usually means a bad cable or switch port."
+        # bce1 and bce3 are the cabled NICs; bce0/bce2 are unused and always down.
+        - alert: FreeNASLinkDown
+          expr: |
+            (ifOperStatus{job="snmp-freenas"} != 1)
+            * on(instance, ifIndex) group_left(ifDescr) group by (instance, ifIndex, ifDescr) (ifSpeed{job="snmp-freenas",ifDescr=~"bce[13]"})
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "FreeNAS {{ $labels.ifDescr }} link is down (ifOperStatus {{ $value }})"
+            description: "One of the NAS's two cabled NICs lost link."
