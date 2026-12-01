@@ -81,25 +81,6 @@ spec:
           annotations:
             summary: "UniFi: WAN latency {{ $value | humanizeDuration }}"
             description: "Gateway-measured WAN latency over 100 ms for 15 minutes."
-        - alert: UnifiWanFailover
-          expr: (unpoller_wan_interface_state == 1) and on (wan_networkgroup) (unpoller_wan_failover_priority > 1)
-          for: 5m
-          labels:
-            severity: critical
-          annotations:
-            summary: "UniFi: running on backup WAN {{ $labels.wan_interface }}"
-            description: "The primary WAN has failed over; check the primary line and modem."
-        - alert: UnifiBackupWanDown
-          # The gateway keeps probing the standby WAN, so this catches a dead failover before it is needed.
-          expr: |
-            (max by (wan_networkgroup) (unpoller_device_wan_monitor_availability_percent) == 0)
-              and on (wan_networkgroup) (unpoller_wan_interface_state{state="BACKUP"})
-          for: 30m
-          labels:
-            severity: warning
-          annotations:
-            summary: "UniFi: backup WAN {{ $labels.wan_networkgroup }} is unreachable"
-            description: "Every monitor on the standby WAN is failing; failover would not work."
         - alert: UnifiWanPacketLoss
           expr: |
             (avg by (wan_networkgroup) (unpoller_device_wan_monitor_availability_percent) < 95)
