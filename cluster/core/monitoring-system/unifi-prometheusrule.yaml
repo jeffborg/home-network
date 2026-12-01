@@ -81,6 +81,57 @@ spec:
           annotations:
             summary: "UniFi: WAN latency {{ $value | humanizeDuration }}"
             description: "Gateway-measured WAN latency over 100 ms for 15 minutes."
+        - alert: UnifiWanPacketLoss
+          expr: |
+            (avg by (wan_networkgroup) (unpoller_device_wan_monitor_availability_percent) < 95)
+              and on (wan_networkgroup) (unpoller_wan_interface_state == 1)
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "UniFi: {{ $value | humanize }}% of WAN monitor probes succeeding"
+            description: "The active WAN is losing packets to its ping and DNS targets."
+        - alert: UnifiWanSaturated
+          expr: |
+            sum(rate(unpoller_device_wan_receive_bytes_total[15m])) * 8
+              / on () max(unpoller_wan_provider_download_kbps and on (wan_networkgroup) (unpoller_wan_interface_state == 1)) / 1000
+              > 0.9
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "UniFi: WAN download at {{ $value | humanizePercentage }} of plan"
+            description: "Sustained use near the plan's speed; something is saturating the line."
+        # Gateway ports are matched by name, not number, so WAN and switch links stay covered when cables move.
+        - alert: UnifiGatewayPortSlow
+          expr: (unpoller_device_port_port_speed_bps < 1e9) and on (name) unpoller_device_wan_status
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "UniFi {{ $labels.name }} {{ $labels.port_name }} at {{ $value | humanize }}b/s"
+            description: "A gateway link (WAN or switch) negotiated below gigabit; usually a bad pair in the cable or a connector."
+        - alert: UnifiGatewayPortErrors
+          expr: |
+            sum by (name, port_name) (
+              increase(unpoller_device_port_receive_errors_total[1h]) + increase(unpoller_device_port_transmit_errors_total[1h])
+            ) > 10 and on (name) unpoller_device_wan_status
+          labels:
+            severity: warning
+          annotations:
+            summary: "UniFi {{ $labels.name }} {{ $labels.port_name }}: {{ $value | humanize }} errors in the last hour"
+            description: "Frame errors on a gateway link point at the cable, a connector or the far-end port."
+        - alert: UnifiGatewayPortDrops
+          expr: |
+            sum by (name, port_name) (rate(unpoller_device_port_receive_dropped_total[15m]) + rate(unpoller_device_port_transmit_dropped_total[15m]))
+              / sum by (name, port_name) (rate(unpoller_device_port_receive_packets_total[15m]) + rate(unpoller_device_port_transmit_packets_total[15m]))
+              > 0.01 and on (name) unpoller_device_wan_status
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "UniFi {{ $labels.name }} {{ $labels.port_name }} dropping {{ $value | humanizePercentage }} of packets"
+            description: "Sustained drops on a gateway link; congestion or a failing link."
         - alert: UnifiChannelBusy
           expr: unpoller_device_radio_channel_utilization_total_ratio > 0.7
           for: 30m
