@@ -2,9 +2,4 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  # renovate: registryUrl=https://charts.jetstack.io chart=cert-manager
-  - https://github.com/jetstack/cert-manager/releases/download/v1.21.3/cert-manager.crds.yaml
-# Flux never prunes these, so they can move to their own cached-source
-# Kustomization without the `crds` Kustomization deleting them on the way.
-commonAnnotations:
-  kustomize.toolkit.fluxcd.io/prune: disabled
+  - crds.yaml

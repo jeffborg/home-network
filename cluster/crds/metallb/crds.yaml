@@ -1,0 +1,35 @@
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: metallb-crd-source
+  namespace: flux-system
+spec:
+  interval: 24h
+  url: https://github.com/metallb/metallb.git
+  ref:
+    # renovate: registryUrl=https://metallb.github.io/metallb chart=metallb
+    tag: v0.16.2
+  ignore: |
+    /*
+    !/config/crd/
+---
+# Built from the cached artifact above, so a GitHub outage delays an upgrade
+# instead of failing the build (and blocking core/apps behind crds).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: metallb-crds
+  namespace: flux-system
+spec:
+  interval: 15m
+  prune: false
+  wait: true
+  timeout: 5m
+  path: ./config/crd
+  sourceRef:
+    kind: GitRepository
+    name: metallb-crd-source
+  commonMetadata:
+    annotations:
+      kustomize.toolkit.fluxcd.io/prune: disabled

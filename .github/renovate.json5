@@ -166,24 +166,27 @@
       ],
       datasourceTemplate: 'helm',
     },
+    // CRD GitRepository tags, kept on the matching chart's version. jetstack's
+    // chart versions carry the `v` (v1.21.3), so it stays in currentValue;
+    // NFD's and metallb's do not, so it is outside the capture.
     {
       customType: 'regex',
       managerFilePatterns: [
         '/cluster/crds/cert-manager/.+\\.yaml$/',
       ],
       matchStrings: [
-        'registryUrl=(?<registryUrl>.*?) chart=(?<depName>.*?)\n.*\\/(?<currentValue>.*?)\\/',
+        'registryUrl=(?<registryUrl>\\S+) chart=(?<depName>\\S+)\n *tag: (?<currentValue>\\S+)\n',
       ],
       datasourceTemplate: 'helm',
     },
     {
-      // NFD CRDs are fetched by URL from the app repo; keep them on the chart's version.
       customType: 'regex',
       managerFilePatterns: [
         '/cluster/crds/node-feature-discovery/.+\\.yaml$/',
+        '/cluster/crds/metallb/.+\\.yaml$/',
       ],
       matchStrings: [
-        'registryUrl=(?<registryUrl>\\S+) chart=(?<depName>\\S+)\n.*/v(?<currentValue>\\d+\\.\\d+\\.\\d+)/',
+        'registryUrl=(?<registryUrl>\\S+) chart=(?<depName>\\S+)\n *tag: v(?<currentValue>\\S+)\n',
       ],
       datasourceTemplate: 'helm',
     },

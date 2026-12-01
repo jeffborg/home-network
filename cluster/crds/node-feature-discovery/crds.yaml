@@ -1,0 +1,35 @@
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: node-feature-discovery-crd-source
+  namespace: flux-system
+spec:
+  interval: 24h
+  url: https://github.com/kubernetes-sigs/node-feature-discovery.git
+  ref:
+    # renovate: registryUrl=https://kubernetes-sigs.github.io/node-feature-discovery/charts chart=node-feature-discovery
+    tag: v0.20.1
+  ignore: |
+    /*
+    !/deployment/base/nfd-crds/
+---
+# Built from the cached artifact above, so a GitHub outage delays an upgrade
+# instead of failing the build (and blocking core/apps behind crds).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: node-feature-discovery-crds
+  namespace: flux-system
+spec:
+  interval: 15m
+  prune: false
+  wait: true
+  timeout: 5m
+  path: ./deployment/base/nfd-crds
+  sourceRef:
+    kind: GitRepository
+    name: node-feature-discovery-crd-source
+  commonMetadata:
+    annotations:
+      kustomize.toolkit.fluxcd.io/prune: disabled
