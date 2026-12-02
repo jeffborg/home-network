@@ -38,6 +38,14 @@ spec:
         - action: replace
           targetLabel: job
           replacement: smartctl-exporter
+        # One pod per node, so name the target by node: every rule, including
+        # the chart's own, prints {{ $labels.instance }}, which was the pod IP.
+        - action: replace
+          sourceLabels: [__meta_kubernetes_pod_node_name]
+          targetLabel: instance
+        - action: replace
+          sourceLabels: [__meta_kubernetes_pod_node_name]
+          targetLabel: node
       enabled: true
     # Ships rules for media errors, temperature, wear and self-test failure.
     prometheusRules:
