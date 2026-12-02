@@ -30,8 +30,8 @@ spec:
               # sync follows barman's retention; B2 keeps removals as hidden versions.
               args:
                 - sync
-                - nas:postgres
-                # A prefix, so sync never touches anything else in the bucket.
+                # One serverName dir, so B2 has the plain barman layout.
+                - nas:postgres/postgres
                 - b2:$(B2_BUCKET)/postgres
                 - --fast-list
                 - --transfers=4
