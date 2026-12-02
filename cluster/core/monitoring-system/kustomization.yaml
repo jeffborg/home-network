@@ -35,6 +35,7 @@ resources:
   - snmp-exporter.yaml
   - unpoller.yaml
   - airos-exporter.yaml
+  - airmax-rebooter.yaml
   - ipmi-exporter.yaml
   - snmp-scrapeconfig-idrac.yaml
   - oauth2-proxy.yaml
