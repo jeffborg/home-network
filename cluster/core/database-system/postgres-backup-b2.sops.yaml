@@ -1,0 +1,59 @@
+# B2 credentials for the postgres-b2-mirror CronJob.
+apiVersion: v1
+kind: Secret
+metadata:
+    name: postgres-backup-b2
+    namespace: database-system
+type: Opaque
+stringData:
+    RCLONE_CONFIG_B2_ACCOUNT: ENC[AES256_GCM,data:Zt3FTrPtJt9/REKpjPF5NJkEnXITLLJouQ==,iv:V3DyCjzuTsx4KKc9H6YCde6jf3yV/os3stGMDpHSAPs=,tag:oHufqkrWaWUJHkVLSHK6ig==,type:str]
+    RCLONE_CONFIG_B2_KEY: ENC[AES256_GCM,data:R3vlNOJpZkCVPFE8YAJ1EJZSe4Ror3sKZhsbvmWd7g==,iv:QfuXetFs0GweIPsU8Oi6jqpDjYNWSPzQP2QorzZZNpE=,tag:pMKT8RUOh5ir1FOb4XclnQ==,type:str]
+    B2_BUCKET: ENC[AES256_GCM,data:KM9RP/DKW0c8GErIWNNYcX1L85we,iv:3jiX5E1E2FlDa+iQO+E8Cvw647J55qoan9eG3uW38g0=,tag:hka7YQducHJX0GVel+iOTA==,type:str]
+sops:
+    encrypted_regex: ((?i)(pass|secret($|[^N])|key|token|^data$|^stringData))
+    lastmodified: "2026-12-02T05:22:51Z"
+    mac: ENC[AES256_GCM,data:9Y+04Zh6eUnQCTQNBAzGaWo31P2qONA7IPHiAY8MgG2Q2IOEcR1Qd/McmrE11YQbdaFzICfsYLr9+7HZthRLwqSltoTB6UCEMHi8ep97jmsLcajEaLmeKQlVPGc/6NOyvfGeXVY+fSbjhTuKGQTZEbCN1/HZRTJhcRLK5YEXPB8=,iv:3OKwySCRVG4mHSR3KRjPsWSPZZDxlW3+OZFRGn1z/zk=,tag:51hcGI9Kme5KiXrSPQZcFA==,type:str]
+    pgp:
+        - created_at: "2026-12-02T05:22:51Z"
+          enc: |-
+            -----BEGIN PGP MESSAGE-----
+
+            hQIMA/M6fje6Wa1jAQ/9FpxHXm1aNdZgmWxXLKOHyxmn8oeZ0LBa71MMc6K2oTSk
+            85+QbEWR4Lohk/FO+yjqBxQEOgebrOJ4uoFg7QcPWR4J6jyMVMjtmbGvtFQ4mNNX
+            xYVNXXhbSvFQGRVpvY34nj3AN3l1MA/LfM6uHtyQGkRxVPK07dVD4cCPYUSRVL2N
+            NaOoBcqpAk4T42QNyFOUHuaeWahJYcnG/pqYWRcNXGcqu51zZY71nNPnyLmf+4x+
+            5X9GTsXdzUv9v0DfT7zJ14WetzpOObjKMxvs0MPS1rLDUVhVsxdrawg6LJKx2IhT
+            5c/KKtThrOK0VGLDCN7/sSCR0/fPhBAW0eOhpJ6A0jOg5GwzV5EEGil8CzRzd/Rc
+            5IYWcnw+nlZ/tddSo0ZIJ11rs6bWj0IxAWmT/w74cSsd0VBZQty+CVftLvGuOTeh
+            lX716hz+W211oQE5Ea0aMJfiTpjsz7yr2vnrL4vZJ38atsyrLMuMYrUcYq74Bbzr
+            9FDQ6DEa5UEKRQJGj4wwta+AJTdxu8JiyycX0XGB3gmvsmN5vWLa6abpBawi3+UJ
+            th7C7clYHlqb3D2k70e8UMf+O5LieG0dReVMIfjVdF1SGbOpSQV0C7OoUVyy3P0k
+            gd/64b1mStegUvqac+9xAMRx/jD0yHaqe3CXzcogf0V4pkrPHdbTPm/HP5SADu7U
+            ZgEJAhBCFLMh1fK1qkot22IfVICRObul7e38GCdexd5ebY27Ji5fnZ9PH2KH1uAy
+            B/WSM0vGdnXS03LdueKFIhKtWXxODZcfpemP44/Xsr3F1oN6xMRUTxTR85YR50Ko
+            a2+UC0JrVA==
+            =lHub
+            -----END PGP MESSAGE-----
+          fp: E1B9ED7DD949E306B657E2EB001154C49571BA66
+        - created_at: "2026-12-02T05:22:51Z"
+          enc: |-
+            -----BEGIN PGP MESSAGE-----
+
+            hQIMA/wevS2MWPqcAQ//XKuVaPyKCcEpZseitXLFbGKPp7w7fhp0Rn2FeKnezATm
+            qFp1OqbsAER+qH3u8SnkGl9adZ22qqlIr5EgCef64XTzLn1lcpw1OQNtqcAYoUzs
+            rK+96FpB8AMHIP1N729/hDDvn4VVskHL9SwbivUqSH6cdcDqWLKOPiA3C5rJrj8m
+            Gn7xsYo5tL/XK2SoWb84elgKPlZS/AmS13DagV68if4Ed+pItAVx7Z80WAhEJxNV
+            xElelgXRHXwl6SnQEW6+ZBOFa5dIAZW9LNxKie4pAqF+5YWE64Z/u5uotJf6MjpQ
+            2/jsx6B88dSiI4NoMvfbiS7RvweIzBahkgzvDh0icwU4k/7qRDmSVKGqtxhlj07F
+            Md8kw1O4CEjixoZTqvnxMlhRuR4cnYB07Jz5rBlppatGC2a7u+OUWPLduzapj6Iy
+            1kZflvjPG+eBe4lphdWBuLPrA/jbvk6F8eyZRWu/YbupVLJqZQZfIPh26cprifSw
+            z/Mu5qefPAZNBM3yOM+VZHx1n7NkVgMR+ECQOzCsUM53bvbq7TA5BWyNbwsEpnDO
+            +nkh9ByxHD2mRBynLaDi7/X5wLGRgQg2/7wF+vdh1tVznwHHKTMh5FSvaz2zG9Yd
+            yK3Z/unlmu2fRjcW0edGP/pQXosWisvPweO4RQk6Mos/ji38Pj49zvaSYeA6Ko/U
+            ZgEJAhByRiGotHjo/6GqmkoOK9c+eeedlAOqTKdOeFW4v8nGteT+zUjDZgwYeF1Y
+            0Z9TK2i3oAiY5OM0xU3G1/JikFdnF7s524m0J8t9V3HiYbCXGPT/WKoRwNrPRc4H
+            F1X3/cV0KQ==
+            =ZRca
+            -----END PGP MESSAGE-----
+          fp: DC28FBF0B880CCFC8CC1F5144447FB4C8CBA9DE0
+    version: 3.13.2

@@ -4,6 +4,8 @@ kind: Kustomization
 resources:
   # Secret before the ObjectStore that references it.
   - backup-credentials.sops.yaml
+  # B2 key for the offsite mirror (cluster/apps/database-system/b2-mirror.yaml).
+  - postgres-backup-b2.sops.yaml
   # CA bundle for the MinIO endpoint, used by the ObjectStore in
   # cluster/apps/database-system. In core so it exists before apps runs.
   - nas-ca.yaml
