@@ -1,7 +1,8 @@
 ---
 # airOS 8 status.cgi -> Prometheus: ethernet cable length and per-pair SNR,
 # which the radios don't publish over SNMP. Polls in the background, so a
-# Prometheus scrape never logs in to a radio.
+# Prometheus scrape never logs in to a radio. Talks to the radios through
+# python-airos (the library behind Home Assistant's airOS integration).
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -28,6 +29,25 @@ spec:
   values:
     controllers:
       airos-exporter:
+        initContainers:
+          # Wheels only, so nothing compiles; the exporter imports from /deps.
+          deps:
+            image:
+              repository: python
+              # renovate: datasource=docker depName=python
+              tag: 3.15-alpine
+            command: ["pip", "install", "--no-cache-dir", "--disable-pip-version-check",
+                      "--only-binary=:all:", "--target", "/deps"]
+            args:
+              # renovate: datasource=pypi depName=airos
+              - airos==0.6.16
+            env:
+              HOME: /tmp
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: [ALL]
         containers:
           app:
             image:
@@ -36,6 +56,7 @@ spec:
               tag: 3.15-alpine
             command: ["python", "/app/exporter.py"]
             env:
+              PYTHONPATH: /deps
               # ip=link; airOS 8 radios only (the garage M-series runs airOS 6).
               TARGETS: 192.168.10.184=sam,192.168.10.185=sam,192.168.10.186=dad,192.168.10.187=dad
               POLL: "300"
@@ -54,15 +75,18 @@ spec:
                 enabled: true
                 custom: true
                 spec:
-                  tcpSocket:
+                  # Fails once polling has stalled, not just when the port is closed.
+                  httpGet:
+                    path: /healthz
                     port: 9120
                   periodSeconds: 30
             resources:
+              # aiohttp + the library: ~32Mi resident, measured.
               requests:
                 cpu: 5m
-                memory: 32Mi
+                memory: 48Mi
               limits:
-                memory: 64Mi
+                memory: 96Mi
             securityContext:
               allowPrivilegeEscalation: false
               readOnlyRootFilesystem: true
@@ -79,45 +103,59 @@ spec:
         identifier: script
         globalMounts:
           - path: /app
+      deps:
+        type: emptyDir
+        globalMounts:
+          - path: /deps
+      tmp:
+        type: emptyDir
+        advancedMounts:
+          airos-exporter:
+            deps:
+              - path: /tmp
     configMaps:
       script:
         data:
           exporter.py: |
-            import http.cookiejar, http.server, json, os, ssl, threading, time, urllib.parse, urllib.request
+            import asyncio, http.server, os, threading, time
+
+            import aiohttp
+            from airos.airos8 import AirOS8
+            from airos.exceptions import AirOSException
 
             TARGETS = dict(t.split("=") for t in os.environ["TARGETS"].split(","))
             POLL = int(os.environ.get("POLL", "300"))
-            AUTH = urllib.parse.urlencode({"username": os.environ["AIROS_USERNAME"],
-                                           "password": os.environ["AIROS_PASSWORD"]}).encode()
-            CTX = ssl.create_default_context()
-            CTX.check_hostname = False  # radios serve their own self-signed certs
-            CTX.verify_mode = ssl.CERT_NONE
+            USER, PASSWORD = os.environ["AIROS_USERNAME"], os.environ["AIROS_PASSWORD"]
 
-            openers = {}
             metrics = ""
+            # When the last poll finished; /healthz fails if it goes stale.
+            last_poll = time.monotonic()
 
-            def status(ip):
-                op = openers.get(ip)
+
+            async def status(radio):
+                # The library does not re-login on its own; an expired session surfaces
+                # as an error on status(), so log in again once and retry.
                 for attempt in (0, 1):
-                    if op is None:
-                        op = urllib.request.build_opener(urllib.request.HTTPSHandler(context=CTX),
-                                                         urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-                        op.open("https://%s/api/auth" % ip, AUTH, timeout=15).read()
-                        openers[ip] = op
+                    if not radio.connected:
+                        await radio.login()
                     try:
-                        return json.load(op.open("https://%s/status.cgi" % ip, timeout=15))
-                    except (urllib.error.HTTPError, ValueError):
-                        # Session expired: log in again once.
-                        openers.pop(ip, None)
-                        op = None
+                        return await radio.status()
+                    except AirOSException:
+                        radio.connected = False
                         if attempt:
                             raise
+
 
             def esc(v):
                 return str(v).replace("\\", "\\\\").replace('"', '\\"')
 
-            def poll():
-                global metrics
+
+            async def poll():
+                global metrics, last_poll
+                # Radios serve their own self-signed certs.
+                session = aiohttp.ClientSession(connector=aiohttp.TCPConnector(ssl=False),
+                                                timeout=aiohttp.ClientTimeout(total=15))
+                radios = {ip: AirOS8(ip, USER, PASSWORD, session) for ip in TARGETS}
                 while True:
                     out = ["# HELP airos_up Whether the last status.cgi poll succeeded",
                            "# TYPE airos_up gauge",
@@ -128,35 +166,47 @@ spec:
                     for ip, link in TARGETS.items():
                         base = 'instance="%s",link="%s"' % (ip, link)
                         try:
-                            s = status(ip)
+                            s = await status(radios[ip])
                         except Exception as e:
-                            print("%s: %s" % (ip, e), flush=True)
+                            print("%s: %r" % (ip, e), flush=True)
                             out.append("airos_up{%s} 0" % base)
                             continue
                         out.append("airos_up{%s} 1" % base)
-                        for i in s.get("interfaces", []):
-                            st = i.get("status", {})
-                            if "snr" not in st or not st.get("plugged"):
+                        for i in s.interfaces:
+                            st = i.status
+                            if st.snr is None or not st.plugged:
                                 continue
-                            lb = '%s,ifname="%s"' % (base, esc(i["ifname"]))
-                            out.append("airos_eth_cable_length_metres{%s} %s" % (lb, st.get("cable_len", 0)))
-                            for pair, snr in enumerate(st["snr"], 1):
+                            lb = '%s,ifname="%s"' % (base, esc(i.ifname))
+                            out.append("airos_eth_cable_length_metres{%s} %s" % (lb, st.cable_len or 0))
+                            for pair, snr in enumerate(st.snr, 1):
                                 out.append('airos_eth_cable_snr_db{%s,pair="%d"} %s' % (lb, pair, snr))
                     metrics = "\n".join(out) + "\n"
-                    time.sleep(POLL)
+                    last_poll = time.monotonic()
+                    await asyncio.sleep(POLL)
+
 
             class H(http.server.BaseHTTPRequestHandler):
                 def do_GET(self):
+                    if self.path == "/healthz":
+                        # Three missed polls: the loop is hung, so restart the pod.
+                        ok = time.monotonic() - last_poll < 3 * POLL
+                        body = b"ok\n" if ok else b"stale\n"
+                        self.send_response(200 if ok else 503)
+                        self.end_headers()
+                        self.wfile.write(body)
+                        return
                     body = metrics.encode()
                     self.send_response(200)
                     self.send_header("Content-Type", "text/plain; version=0.0.4")
                     self.end_headers()
                     self.wfile.write(body)
+
                 def log_message(self, *a):
                     pass
 
-            threading.Thread(target=poll, daemon=True).start()
-            http.server.ThreadingHTTPServer(("", 9120), H).serve_forever()
+
+            threading.Thread(target=http.server.ThreadingHTTPServer(("", 9120), H).serve_forever, daemon=True).start()
+            asyncio.run(poll())
     service:
       airos-exporter:
         controller: airos-exporter
