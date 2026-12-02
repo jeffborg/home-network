@@ -1,0 +1,93 @@
+---
+# Offsite copy: mirrors the NAS barman bucket (base backups AND WAL) to B2.
+# Not a second ObjectStore: only one can archive WAL, and base backups without
+# their WAL can't be restored.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgres-b2-mirror
+  namespace: database-system
+spec:
+  # Hourly bounds the offsite WAL lag to ~1h.
+  schedule: "15 * * * *"
+  timeZone: Australia/Sydney
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      template:
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsUser: 65534
+            runAsGroup: 65534
+            runAsNonRoot: true
+          containers:
+            - name: rclone
+              image: rclone/rclone:1.76.0
+              # sync follows barman's retention; B2 keeps removals as hidden versions.
+              args:
+                - sync
+                - nas:postgres
+                # A prefix, so sync never touches anything else in the bucket.
+                - b2:$(B2_BUCKET)/postgres
+                - --fast-list
+                - --transfers=4
+                # Caps buffers at transfers x 96Mi chunks.
+                - --b2-upload-concurrency=1
+                - --stats-one-line
+                - -v
+              env:
+                - name: RCLONE_CONFIG
+                  value: /tmp/rclone.conf
+                - name: RCLONE_CACHE_DIR
+                  value: /tmp/cache
+                - name: RCLONE_CONFIG_NAS_TYPE
+                  value: s3
+                - name: RCLONE_CONFIG_NAS_PROVIDER
+                  value: Minio
+                - name: RCLONE_CONFIG_NAS_ENDPOINT
+                  value: https://nas:9000
+                - name: RCLONE_CONFIG_NAS_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: postgres-backup-s3
+                      key: ACCESS_KEY_ID
+                - name: RCLONE_CONFIG_NAS_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: postgres-backup-s3
+                      key: ACCESS_SECRET_KEY
+                - name: RCLONE_CONFIG_B2_TYPE
+                  value: b2
+                # Adds the NAS CA; unlike --ca-cert, keeps the system roots B2 needs.
+                - name: SSL_CERT_DIR
+                  value: /nas-ca
+              envFrom:
+                - secretRef:
+                    name: postgres-backup-b2
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 128Mi
+                limits:
+                  memory: 768Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
+                - name: nas-ca
+                  mountPath: /nas-ca
+                  readOnly: true
+          volumes:
+            - name: tmp
+              emptyDir: {}
+            - name: nas-ca
+              secret:
+                secretName: nas-ca
