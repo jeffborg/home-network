@@ -1,7 +1,7 @@
 ---
 # Offsite copy: mirrors the NAS barman bucket (base backups AND WAL) to B2.
 # Not a second ObjectStore: only one can archive WAL, and base backups without
-# their WAL can't be restored. Secret postgres-backup-b2 comes from terraform.
+# their WAL can't be restored.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -31,7 +31,8 @@ spec:
               args:
                 - sync
                 - nas:postgres
-                - b2:$(B2_BUCKET)
+                # A prefix, so sync never touches anything else in the bucket.
+                - b2:$(B2_BUCKET)/postgres
                 - --fast-list
                 - --transfers=4
                 # Caps buffers at transfers x 96Mi chunks.
