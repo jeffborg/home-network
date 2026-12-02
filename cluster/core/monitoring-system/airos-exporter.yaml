@@ -75,7 +75,9 @@ spec:
                 enabled: true
                 custom: true
                 spec:
-                  tcpSocket:
+                  # Fails once polling has stalled, not just when the port is closed.
+                  httpGet:
+                    path: /healthz
                     port: 9120
                   periodSeconds: 30
             resources:
@@ -115,7 +117,7 @@ spec:
       script:
         data:
           exporter.py: |
-            import asyncio, http.server, os, threading
+            import asyncio, http.server, os, threading, time
 
             import aiohttp
             from airos.airos8 import AirOS8
@@ -126,6 +128,8 @@ spec:
             USER, PASSWORD = os.environ["AIROS_USERNAME"], os.environ["AIROS_PASSWORD"]
 
             metrics = ""
+            # When the last poll finished; /healthz fails if it goes stale.
+            last_poll = time.monotonic()
 
 
             async def status(radio):
@@ -147,7 +151,7 @@ spec:
 
 
             async def poll():
-                global metrics
+                global metrics, last_poll
                 # Radios serve their own self-signed certs.
                 session = aiohttp.ClientSession(connector=aiohttp.TCPConnector(ssl=False),
                                                 timeout=aiohttp.ClientTimeout(total=15))
@@ -177,11 +181,20 @@ spec:
                             for pair, snr in enumerate(st.snr, 1):
                                 out.append('airos_eth_cable_snr_db{%s,pair="%d"} %s' % (lb, pair, snr))
                     metrics = "\n".join(out) + "\n"
+                    last_poll = time.monotonic()
                     await asyncio.sleep(POLL)
 
 
             class H(http.server.BaseHTTPRequestHandler):
                 def do_GET(self):
+                    if self.path == "/healthz":
+                        # Three missed polls: the loop is hung, so restart the pod.
+                        ok = time.monotonic() - last_poll < 3 * POLL
+                        body = b"ok\n" if ok else b"stale\n"
+                        self.send_response(200 if ok else 503)
+                        self.end_headers()
+                        self.wfile.write(body)
+                        return
                     body = metrics.encode()
                     self.send_response(200)
                     self.send_header("Content-Type", "text/plain; version=0.0.4")
