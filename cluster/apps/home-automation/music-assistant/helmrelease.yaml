@@ -55,7 +55,7 @@ spec:
             nameOverride: music-assistant
             image:
               repository: ghcr.io/music-assistant/server
-              tag: 2.10.14
+              tag: 2.10.15
               pullPolicy: IfNotPresent
             env:
               TZ: Australia/Sydney
