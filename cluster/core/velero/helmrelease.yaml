@@ -72,6 +72,23 @@ spec:
               severity: warning
             annotations:
               summary: 'Velero schedule {{ $labels.schedule }} partially failed - some volumes were not backed up'
+          # The schedule-level alert above cannot say which volume failed; this
+          # one carries it, from kube-state-metrics' PodVolumeBackup export.
+          - alert: VeleroVolumeBackupFailed
+            # Failed in the last day, and not since backed up successfully.
+            expr: |
+              (velero_podvolumebackup_completion_timestamp{phase="Failed"} > time() - 86400)
+              unless on (pod_namespace, pod, volume)
+              (
+                max by (pod_namespace, pod, volume) (velero_podvolumebackup_completion_timestamp{phase="Completed"})
+                > on (pod_namespace, pod, volume)
+                max by (pod_namespace, pod, volume) (velero_podvolumebackup_completion_timestamp{phase="Failed"})
+              )
+            labels:
+              severity: warning
+            annotations:
+              summary: 'Velero could not back up {{ $labels.pod_namespace }}/{{ $labels.pod }} volume {{ $labels.volume }} on {{ $labels.node }}'
+              description: 'Backup {{ $labels.backup }}: {{ $labels.message }}. If every failure is on one node and mentions a missing blob, delete that node''s node-agent pod (stale kopia cache).'
           # A warned backup still reports Completed, so without this a silently
           # skipped volume is invisible: that is exactly what the 2026-11-14
           # minio run did -- tvheadend's config2 was skipped because its pod was

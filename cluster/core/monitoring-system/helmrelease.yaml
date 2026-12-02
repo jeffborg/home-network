@@ -505,6 +505,11 @@ spec:
               - providers
               - receivers
             verbs: ["list", "watch"]
+          - apiGroups:
+              - velero.io
+            resources:
+              - podvolumebackups
+            verbs: ["list", "watch"]
       customResourceState:
         enabled: true
         # Upstream's example pairs this with `collectors: []` and
@@ -690,3 +695,26 @@ spec:
                     labelsFromPath:
                       exported_namespace: [metadata, namespace]
                       suspended: [spec, suspend]
+              # Per-volume velero results, so a failed volume backup can be alerted
+              # with its pod, volume and node; velero's own metrics stop at schedule.
+              # Value is the completion time, letting rules ignore old failures.
+              - groupVersionKind:
+                  group: velero.io
+                  version: v1
+                  kind: PodVolumeBackup
+                metricNamePrefix: velero
+                metrics:
+                  - name: "podvolumebackup_completion_timestamp"
+                    help: "Completion time of a velero PodVolumeBackup, labelled with its outcome."
+                    each:
+                      type: Gauge
+                      gauge:
+                        path: [status, completionTimestamp]
+                    labelsFromPath:
+                      backup: [metadata, labels, velero.io/backup-name]
+                      phase: [status, phase]
+                      pod_namespace: [spec, pod, namespace]
+                      pod: [spec, pod, name]
+                      volume: [spec, volume]
+                      node: [spec, node]
+                      message: [status, message]
