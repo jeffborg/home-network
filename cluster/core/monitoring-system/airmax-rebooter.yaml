@@ -1,0 +1,218 @@
+---
+# Reboots an airOS 8 radio when Alertmanager sends AirmaxEthernetSlowAutoReboot
+# (snmp-prometheusrule.yaml): one attempt to make a degraded ethernet link
+# renegotiate. Re-checks uptime >= 12h itself before rebooting, and only ever
+# touches the radios in RADIOS. Reachable only from Alertmanager (see the
+# NetworkPolicy below).
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: airmax-rebooter
+  namespace: monitoring-system
+spec:
+  interval: 15m
+  chart:
+    spec:
+      # renovate: registryUrl=https://bjw-s-labs.github.io/helm-charts
+      chart: app-template
+      version: 5.3.0
+      sourceRef:
+        kind: HelmRepository
+        name: bjw-s
+        namespace: flux-system
+      interval: 15m
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    controllers:
+      airmax-rebooter:
+        initContainers:
+          # Wheels only, so nothing compiles; the app imports from /deps.
+          deps:
+            image:
+              repository: python
+              # renovate: datasource=docker depName=python
+              tag: 3.15-alpine
+            command: ["pip", "install", "--no-cache-dir", "--disable-pip-version-check",
+                      "--only-binary=:all:", "--target", "/deps"]
+            args:
+              # renovate: datasource=pypi depName=airos
+              - airos==0.6.16
+            env:
+              HOME: /tmp
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: [ALL]
+        containers:
+          app:
+            image:
+              repository: python
+              # renovate: datasource=docker depName=python
+              tag: 3.15-alpine
+            command: ["python", "/app/rebooter.py"]
+            env:
+              PYTHONPATH: /deps
+              # The airOS 8 radios; the garage M-series (airOS 6) is out of scope.
+              RADIOS: 192.168.10.184,192.168.10.185,192.168.10.186,192.168.10.187
+              MIN_UPTIME: "43200"
+              # "true" logs what it would do without rebooting.
+              DRY_RUN: "false"
+              # Same airOS account as airos-exporter.
+              AIROS_USERNAME:
+                valueFrom:
+                  secretKeyRef:
+                    name: airos-exporter-secret
+                    key: username
+              AIROS_PASSWORD:
+                valueFrom:
+                  secretKeyRef:
+                    name: airos-exporter-secret
+                    key: password
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /healthz
+                    port: 8080
+                  periodSeconds: 30
+            resources:
+              # aiohttp + the library: ~33Mi resident, measured.
+              requests:
+                cpu: 5m
+                memory: 48Mi
+              limits:
+                memory: 96Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: [ALL]
+    defaultPodOptions:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+    persistence:
+      script:
+        type: configMap
+        identifier: script
+        globalMounts:
+          - path: /app
+      deps:
+        type: emptyDir
+        globalMounts:
+          - path: /deps
+      tmp:
+        type: emptyDir
+        advancedMounts:
+          airmax-rebooter:
+            deps:
+              - path: /tmp
+    configMaps:
+      script:
+        data:
+          rebooter.py: |
+            import asyncio, os
+
+            import aiohttp
+            from aiohttp import web
+            from airos.airos8 import AirOS8
+
+            # Only radios listed here can ever be rebooted, whatever the alert says.
+            RADIOS = set(os.environ["RADIOS"].split(","))
+            MIN_UPTIME = int(os.environ.get("MIN_UPTIME", "43200"))
+            DRY_RUN = os.environ.get("DRY_RUN", "false") == "true"
+            USER, PASSWORD = os.environ["AIROS_USERNAME"], os.environ["AIROS_PASSWORD"]
+
+            lock = asyncio.Lock()
+            tasks = set()
+
+
+            def log(msg):
+                print(msg, flush=True)
+
+
+            async def reboot(ip):
+                async with aiohttp.ClientSession(connector=aiohttp.TCPConnector(ssl=False),
+                                                 timeout=aiohttp.ClientTimeout(total=20)) as session:
+                    radio = AirOS8(ip, USER, PASSWORD, session)
+                    await radio.login()
+                    # Re-checked here so a repeated or stale notification can't reboot a
+                    # radio that already restarted.
+                    uptime = (await radio.status()).host.uptime
+                    if uptime < MIN_UPTIME:
+                        log("%s: up %.1fh, under %.0fh; not rebooting" % (ip, uptime / 3600, MIN_UPTIME / 3600))
+                        return
+                    if DRY_RUN:
+                        log("%s: up %.1fh; DRY_RUN, would reboot" % (ip, uptime / 3600))
+                        return
+                    log("%s: up %.1fh; rebooting" % (ip, uptime / 3600))
+                    log("%s: reboot accepted: %s" % (ip, await radio.reboot()))
+
+
+            async def run(ip):
+                async with lock:
+                    try:
+                        await reboot(ip)
+                    except Exception as e:
+                        log("%s: reboot attempt failed: %r" % (ip, e))
+
+
+            async def alerts(request):
+                payload = await request.json()
+                for alert in payload.get("alerts", []):
+                    ip = alert.get("labels", {}).get("instance", "")
+                    if alert.get("status") != "firing":
+                        continue
+                    if ip not in RADIOS:
+                        log("%s: not an allowed radio; ignored" % ip)
+                        continue
+                    # Answer Alertmanager straight away; the reboot runs in the background.
+                    task = asyncio.create_task(run(ip))
+                    tasks.add(task)
+                    task.add_done_callback(tasks.discard)
+                return web.Response(text="ok\n")
+
+
+            async def healthz(request):
+                return web.Response(text="ok\n")
+
+
+            app = web.Application()
+            app.add_routes([web.post("/alerts", alerts), web.get("/healthz", healthz)])
+            web.run_app(app, port=8080, print=None)
+    service:
+      airmax-rebooter:
+        controller: airmax-rebooter
+        ports:
+          http:
+            port: 8080
+---
+# Only Alertmanager may call it: this endpoint reboots network hardware.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: airmax-rebooter
+  namespace: monitoring-system
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: airmax-rebooter
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: alertmanager
+      ports:
+        - protocol: TCP
+          port: 8080

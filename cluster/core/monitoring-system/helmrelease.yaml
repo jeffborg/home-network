@@ -242,6 +242,14 @@ spec:
               group_wait: 0s
               group_interval: 1m
               repeat_interval: 1m
+            # Auto-remediation webhook; continues so Slack still records it.
+            - receiver: airmax-reboot
+              matchers:
+                - alertname = "AirmaxEthernetSlowAutoReboot"
+              group_by: ['instance']
+              group_wait: 0s
+              repeat_interval: 24h
+              continue: true
             # Everything else is copied to Slack as history, then routed on.
             - receiver: slack
               matchers:
@@ -255,6 +263,10 @@ spec:
               matchers:
                 - severity = "warning"
         receivers:
+          - name: airmax-reboot
+            webhook_configs:
+              - url: http://airmax-rebooter.monitoring-system.svc.cluster.local:8080/alerts
+                send_resolved: false
           - name: healthchecks
             webhook_configs:
               - url_file: /etc/alertmanager/secrets/alertmanager-notify/healthchecks-url
