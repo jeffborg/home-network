@@ -239,8 +239,8 @@
           },
           "links": [
             {
-              "title": "Show these alerts in Alertmanager",
-              "url": "https://alertmanager.${BASE_DOMAIN}/#/alerts",
+              "title": "Show these alerts in Grafana",
+              "url": "/alerting/groups?alertmanager=Alertmanager&alertState=active&queryString=alertname%21~%22Watchdog%7CInfoInhibitor%22",
               "targetBlank": false
             }
           ],
@@ -251,7 +251,7 @@
         },
         "overrides": []
       },
-      "description": "Alerts Alertmanager would notify on: silenced and inhibited ones are left out, as are Watchdog (fires by design) and InfoInhibitor. Click the number to open Alertmanager."
+      "description": "Alerts Alertmanager would notify on: silenced and inhibited ones are left out, as are Watchdog (fires by design) and InfoInhibitor. Click the number to open them in Grafana's alert groups view."
     },
     {
       "type": "stat",
