@@ -39,6 +39,7 @@ resources:
   - postgres-role-pricebuddy.sops.yaml
   - cluster.yaml
   - scheduledbackup.yaml
+  - b2-mirror.yaml
   - pooler.yaml
   - databases.yaml
   - pgadmin
