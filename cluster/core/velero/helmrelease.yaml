@@ -110,11 +110,13 @@ spec:
           # predate the label being set, so the empty-schedule series froze at
           # their last success and nothing will ever advance it. It fired at 42.8h
           # and would have kept firing forever, masking a real one.
+          # Warning, not critical: existing backups are intact, and nothing about a
+          # missed run needs fixing at 3am (critical = Pushover emergency).
           - alert: VeleroNoRecentBackup
             expr: time() - velero_backup_last_successful_timestamp{schedule!=""} > 129600
             for: 1h
             labels:
-              severity: critical
+              severity: warning
             annotations:
               summary: 'Velero schedule {{ $labels.schedule }} has not completed a backup in 36h'
     # No VolumeSnapshotLocation. This cluster has never taken a CSI/cloud volume
