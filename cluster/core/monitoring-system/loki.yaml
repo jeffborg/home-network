@@ -43,7 +43,10 @@ spec:
               prefix: loki_index_
               period: 24h
       limits_config:
-        retention_period: 336h
+        # Loki has no size-based retention, so this is sized instead: 80% of the
+        # 30Gi volume (24 GiB) at the 153 MiB/day stored rate measured with
+        # traefik at DEBUG is ~160 days. LokiVolumeOver80Percent is the size guard.
+        retention_period: 3600h
         # A single noisy container should not be able to fill the volume.
         ingestion_rate_mb: 8
         ingestion_burst_size_mb: 16
