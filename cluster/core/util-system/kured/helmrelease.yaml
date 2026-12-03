@@ -49,9 +49,9 @@ spec:
       alertFiringOnly: true
       alertFilterRegexp: ^(Watchdog|InfoInhibitor|KuredRebootRequired)$
       # These pods sit behind PDBs that allow 0 disruptions (Longhorn instance
-      # managers, the CNPG primary, teslamate-db), so evicting them blocks forever.
-      # They are left in place and restart with the node, as on a k3s hop.
-      drainPodSelector: longhorn.io/component!=instance-manager,cnpg.io/instanceRole!=primary,app.kubernetes.io/component!=primary
+      # managers, the CNPG primary), so evicting them blocks forever. They are
+      # left in place and restart with the node, as on a k3s hop.
+      drainPodSelector: longhorn.io/component!=instance-manager,cnpg.io/instanceRole!=primary
       # Backstop for any other PDB-protected pod.
       drainTimeout: 15m
       forceReboot: true
