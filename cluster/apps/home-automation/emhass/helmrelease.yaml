@@ -41,13 +41,15 @@ spec:
               pullPolicy: IfNotPresent
             env:
               TZ: "Australia/Sydney"
+            # v0.19 under real optimisation load sits ~460 MiB and peaked at the old
+            # 512Mi limit (OOMKilled 2026-12-03).
             resources:
               requests:
                 cpu: 100m
-                memory: 256Mi
-              limits:
-                cpu: 500m
                 memory: 512Mi
+              limits:
+                cpu: "1"
+                memory: 768Mi
     service:
       app:
         controller: emhass
