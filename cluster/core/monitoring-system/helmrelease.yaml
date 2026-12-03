@@ -32,8 +32,8 @@ spec:
 
     # k3s runs the control plane inside the server process: these components do
     # not expose scrapeable endpoints at the chart's default addresses, so both
-    # the scrape targets and their alert rules stay off. Revisit if k3s is ever
-    # started with --etcd-expose-metrics.
+    # the scrape targets and their alert rules stay off -- except etcd, which the
+    # servers expose on :2381 with `etcd-expose-metrics: true`.
     kubeControllerManager:
       enabled: false
     kubeScheduler:
@@ -41,7 +41,22 @@ spec:
     kubeProxy:
       enabled: false
     kubeEtcd:
-      enabled: false
+      enabled: true
+      # The three k3s servers (embedded etcd).
+      endpoints:
+        - 192.168.10.164
+        - 192.168.10.165
+        - 192.168.10.166
+      service:
+        port: 2381
+        targetPort: 2381
+      serviceMonitor:
+        # :2381 serves k3s' whole shared registry (kubelet, containerd, ...),
+        # already scraped elsewhere; keep only what the etcd rules use.
+        metricRelabelings:
+          - sourceLabels: [__name__]
+            regex: (etcd|grpc_server)_.*
+            action: keep
 
     # The same single process also means one shared Prometheus registry served
     # whole on every listener, so :10250 and :6443 return identical content --
@@ -94,7 +109,7 @@ spec:
         kubeSchedulerAlerting: false
         kubeSchedulerRecording: false
         kubeProxy: false
-        etcd: false
+        etcd: true
         windows: false
 
     prometheus:
@@ -531,6 +546,11 @@ spec:
             resources:
               - podvolumebackups
             verbs: ["list", "watch"]
+          - apiGroups:
+              - k3s.cattle.io
+            resources:
+              - etcdsnapshotfiles
+            verbs: ["list", "watch"]
       customResourceState:
         enabled: true
         # Upstream's example pairs this with `collectors: []` and
@@ -739,3 +759,21 @@ spec:
                       volume: [spec, volume]
                       node: [spec, node]
                       message: [status, message]
+              # k3s etcd snapshots (local and S3), one object per snapshot; value
+              # is the creation time so rules can find the newest per node/storage.
+              - groupVersionKind:
+                  group: k3s.cattle.io
+                  version: v1
+                  kind: ETCDSnapshotFile
+                metricNamePrefix: k3s
+                metrics:
+                  - name: "etcd_snapshot_creation_timestamp"
+                    help: "Creation time of a k3s etcd snapshot."
+                    each:
+                      type: Gauge
+                      gauge:
+                        path: [status, creationTime]
+                    labelsFromPath:
+                      node: [spec, nodeName]
+                      storage: [metadata, labels, etcd.k3s.cattle.io/snapshot-storage-node]
+                      ready: [status, readyToUse]
