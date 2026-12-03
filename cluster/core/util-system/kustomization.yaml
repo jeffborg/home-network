@@ -8,3 +8,4 @@ resources:
   - intel-gpu-plugin
   - nfd-lvm-feature
   - headlamp
+  - kured

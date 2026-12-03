@@ -1,0 +1,31 @@
+---
+# kured exports kured_reboot_required per node from /var/run/reboot-required,
+# which unattended-upgrades writes after a kernel or libc update.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: node-reboot
+  namespace: monitoring-system
+  labels:
+    prometheus: k8s
+    role: alert-rules
+spec:
+  groups:
+    - name: node-reboot
+      rules:
+        - alert: KuredRebootRequired
+          expr: max by (node) (kured_reboot_required) == 1
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: '{{ $labels.node }} needs a reboot to finish installing updates'
+            description: 'kured reboots it in the weekday 08:00-15:00 window once all alerts are clear; while kured is notify-only, reboot it by hand.'
+        - alert: KuredMetricsMissing
+          expr: absent(kured_reboot_required)
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'kured is exporting no reboot-required metrics'
+            description: 'KuredRebootRequired is inert. Check the kured DaemonSet and its ServiceMonitor in util-system.'

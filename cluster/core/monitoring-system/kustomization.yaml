@@ -20,6 +20,7 @@ resources:
   - node-problem-prometheusrule.yaml
   - longhorn-prometheusrule.yaml
   - lvm-prometheusrule.yaml
+  - node-reboot-prometheusrule.yaml
   - postgres-prometheusrule.yaml
   - idrac-prometheusrule.yaml
   - node-hardware-prometheusrule.yaml

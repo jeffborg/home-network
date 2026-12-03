@@ -246,6 +246,10 @@ spec:
               group_wait: 0s
               group_interval: 1m
               repeat_interval: 1m
+            # Gate-only alerts read by kured; never notify.
+            - receiver: blackhole
+              matchers:
+                - alertname = "LonghornVolumesNotHealthy"
             # Auto-remediation webhook; continues so Slack still records it.
             - receiver: airmax-reboot
               matchers:
@@ -267,6 +271,7 @@ spec:
               matchers:
                 - severity = "warning"
         receivers:
+          - name: blackhole
           - name: airmax-reboot
             webhook_configs:
               - url: http://airmax-rebooter.monitoring-system.svc.cluster.local:8080/alerts

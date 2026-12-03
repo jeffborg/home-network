@@ -9,6 +9,7 @@ resources:
   - stakater-charts.yaml
   - decayofmind.yaml
   - bjw-s.yaml
+  - kubereboot.yaml
   - bitnami.yaml
   - openebs-lvm-localpv.yaml
   - prometheus-community.yaml
