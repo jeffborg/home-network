@@ -1,0 +1,41 @@
+---
+# k3s takes an etcd snapshot on each server every 12h, kept locally and in S3.
+# Nothing else watches them; these fire before a restore would find out.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: k3s-etcd-snapshots
+  namespace: monitoring-system
+  labels:
+    prometheus: k8s
+    role: alert-rules
+spec:
+  groups:
+    - name: k3s-etcd-snapshots
+      rules:
+        # storage is "s3", or the node name for the local copy. node="s3" marks
+        # bucket objects k3s can't attribute to a current server (e.g. 2021
+        # snapshots from when the Pis were servers); k3s never prunes those.
+        - alert: K3sEtcdSnapshotStale
+          expr: time() - max by (node, storage) (k3s_etcd_snapshot_creation_timestamp{ready="true", node!="s3"}) > 25 * 3600
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'No good etcd snapshot from {{ $labels.node }} to {{ $labels.storage }} for {{ $value | humanizeDuration }}'
+            description: 'k3s snapshots every 12h, so two have been missed. For S3, check the etcd-s3 credentials and bucket; for local, the k3s logs on {{ $labels.node }}.'
+        - alert: K3sEtcdSnapshotFailed
+          expr: k3s_etcd_snapshot_creation_timestamp{ready="false"} > time() - 86400
+          labels:
+            severity: warning
+          annotations:
+            summary: 'etcd snapshot from {{ $labels.node }} to {{ $labels.storage }} failed'
+            description: 'An ETCDSnapshotFile created in the last day is not readyToUse. `kubectl get etcdsnapshotfiles` shows its status.error.'
+        - alert: K3sEtcdSnapshotMetricsMissing
+          expr: absent(k3s_etcd_snapshot_creation_timestamp)
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'No k3s etcd snapshot metrics'
+            description: 'The snapshot alerts are inert. Check the ETCDSnapshotFile entry in kube-state-metrics customResourceState.'

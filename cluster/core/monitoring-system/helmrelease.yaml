@@ -541,6 +541,11 @@ spec:
             resources:
               - podvolumebackups
             verbs: ["list", "watch"]
+          - apiGroups:
+              - k3s.cattle.io
+            resources:
+              - etcdsnapshotfiles
+            verbs: ["list", "watch"]
       customResourceState:
         enabled: true
         # Upstream's example pairs this with `collectors: []` and
@@ -749,3 +754,21 @@ spec:
                       volume: [spec, volume]
                       node: [spec, node]
                       message: [status, message]
+              # k3s etcd snapshots (local and S3), one object per snapshot; value
+              # is the creation time so rules can find the newest per node/storage.
+              - groupVersionKind:
+                  group: k3s.cattle.io
+                  version: v1
+                  kind: ETCDSnapshotFile
+                metricNamePrefix: k3s
+                metrics:
+                  - name: "etcd_snapshot_creation_timestamp"
+                    help: "Creation time of a k3s etcd snapshot."
+                    each:
+                      type: Gauge
+                      gauge:
+                        path: [status, creationTime]
+                    labelsFromPath:
+                      node: [spec, nodeName]
+                      storage: [metadata, labels, etcd.k3s.cattle.io/snapshot-storage-node]
+                      ready: [status, readyToUse]
