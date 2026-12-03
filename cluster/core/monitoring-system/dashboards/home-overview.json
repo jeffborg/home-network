@@ -662,7 +662,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "lvm_vg_free_size_bytes",
+          "expr": "max by (node, name) (lvm_vg_free_size_bytes{node!=\"\"})",
           "legendFormat": "{{node}} {{name}}"
         },
         {
@@ -671,7 +671,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "node_filesystem_avail_bytes{mountpoint=\"/var/lib/longhorn\"}",
+          "expr": "max by (instance) (node_filesystem_avail_bytes{mountpoint=\"/var/lib/longhorn\"})",
           "legendFormat": "{{instance}} longhorn fs"
         }
       ],
@@ -696,7 +696,11 @@
           "custom": {
             "lineWidth": 1,
             "fillOpacity": 8,
-            "showPoints": "never"
+            "showPoints": "never",
+            "scaleDistribution": {
+              "type": "log",
+              "log": 2
+            }
           },
           "mappings": []
         },
@@ -721,7 +725,7 @@
           }
         ]
       },
-      "description": "Unallocated space per volume group and node (lvm-localpv exporter): what new local-lvm PVCs, resizes and snapshots draw on. Longhorn's disk is a fixed LV inside vgdata; its filesystem free space is the dashed series."
+      "description": "Unallocated space per volume group and node: what new local-lvm PVCs, resizes and snapshots draw on. Longhorn's disk is a fixed LV inside vgdata; its filesystem free space is dashed. Log scale so the small groups stay readable next to node1's 1.5 TiB."
     },
     {
       "type": "row",
