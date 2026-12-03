@@ -37,3 +37,18 @@ spec:
           annotations:
             summary: Prometheus TSDB is failing to write.
             description: '{{ $labels.pod }} had {{ $value | humanize }} WAL, truncation or checkpoint failures in the last hour.'
+    # Loki retention is time-only (loki.yaml); this is what stands in for a size cap.
+    - name: loki-storage
+      rules:
+        - alert: LokiVolumeOver80Percent
+          expr: |-
+            kubelet_volume_stats_used_bytes{namespace="monitoring-system", persistentvolumeclaim="storage-loki-0"}
+              /
+            kubelet_volume_stats_capacity_bytes{namespace="monitoring-system", persistentvolumeclaim="storage-loki-0"}
+              > 0.80
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: Loki's log volume is {{ $value | humanizePercentage }} full.
+            description: Ingest has outgrown the retention period. Lower limits_config.retention_period in loki.yaml, or find the noisy source with bytes_over_time.
