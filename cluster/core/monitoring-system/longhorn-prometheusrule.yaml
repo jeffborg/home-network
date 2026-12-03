@@ -108,6 +108,23 @@ spec:
 
     # Per the Flux metrics outage (#3307): an expression matching no series is
     # indistinguishable from good health, so the whole family needs a watchdog.
+    # The nightly `daily-backups` recurring job copies every volume in the
+    # `default` group to the NAS. Detached volumes are skipped by design
+    # (allow-recurring-job-while-volume-detached=false), so only attached ones
+    # are expected to stay current.
+    - name: longhorn-backups
+      rules:
+        - alert: LonghornBackupStale
+          expr: |
+            (time() - max by (pvc_namespace, pvc, volume) (longhorn_volume_last_backup_at)) > 36 * 3600
+            and on (volume) (max by (volume) (longhorn_volume_state{state="attached"}) == 1)
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: 'Longhorn volume {{ $labels.pvc_namespace }}/{{ $labels.pvc }} has not been backed up for {{ $value | humanizeDuration }}'
+            description: 'The nightly backup to the NAS missed it at least once. Check the daily-backups recurring job, the NFS backup target, and the volume backup list in the Longhorn UI.'
+
     - name: longhorn-meta
       rules:
         - alert: LonghornMetricsMissing
