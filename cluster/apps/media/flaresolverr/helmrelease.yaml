@@ -110,7 +110,7 @@ spec:
           haproxy:
             image:
               repository: docker.io/library/haproxy
-              tag: "3.4.9-alpine"
+              tag: "3.5.0-alpine"
               pullPolicy: IfNotPresent
             ports:
               - name: http
