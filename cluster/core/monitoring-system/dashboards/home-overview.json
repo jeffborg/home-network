@@ -643,7 +643,7 @@
     },
     {
       "type": "timeseries",
-      "title": "local-lvm volume group free",
+      "title": "LVM volume group free",
       "id": 12,
       "datasource": {
         "type": "prometheus",
@@ -658,6 +658,15 @@
       "targets": [
         {
           "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "lvm_vg_free_size_bytes",
+          "legendFormat": "{{node}} {{name}}"
+        },
+        {
+          "refId": "B",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -691,9 +700,28 @@
           },
           "mappings": []
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    10,
+                    10
+                  ]
+                }
+              }
+            ]
+          }
+        ]
       },
-      "description": "Longhorn's own filesystem. The local-lvm class carves from the same vgdata volume group."
+      "description": "Unallocated space per volume group and node (lvm-localpv exporter): what new local-lvm PVCs, resizes and snapshots draw on. Longhorn's disk is a fixed LV inside vgdata; its filesystem free space is the dashed series."
     },
     {
       "type": "row",
