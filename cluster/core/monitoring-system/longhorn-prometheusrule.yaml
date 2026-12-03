@@ -22,6 +22,17 @@ spec:
             summary: 'Longhorn volume {{ $labels.pvc_namespace }}/{{ $labels.pvc }} is FAULTED'
             description: 'No healthy replica remains; the volume is unavailable and the workload cannot write. Check `kubectl get replicas.longhorn.io -n longhorn-system` for failedAt timestamps.'
 
+        # Gate for kured, not a page: fires at once while any volume is degraded or
+        # faulted, so the next node is not rebooted mid-rebuild. Routed to the
+        # blackhole receiver, so it never notifies.
+        - alert: LonghornVolumesNotHealthy
+          expr: count(max by (volume) (longhorn_volume_robustness{state=~"degraded|faulted"}) == 1) > 0
+          labels:
+            severity: info
+          annotations:
+            summary: '{{ $value }} Longhorn volume(s) degraded or faulted'
+            description: 'Blocks kured reboots until Longhorn has rebuilt. LonghornVolumeDegraded is the alert that notifies.'
+
         # Deliberately a long `for`. A k3s node roll legitimately degrades ~30
         # volumes at once and took ~3.5h to reconverge on the 1.31.14 hop,
         # because rebuilds are serialised by
