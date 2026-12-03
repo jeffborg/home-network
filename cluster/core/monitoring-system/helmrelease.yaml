@@ -125,7 +125,9 @@ spec:
         probeSelectorNilUsesHelmValues: false
         scrapeConfigSelectorNilUsesHelmValues: false
         retention: 30d
-        retentionSize: 18GiB
+        # ~1.1 GiB/day measured, so 30d is ~33 GiB; the size cap is only a backstop,
+        # with ~8 GiB of the volume left for the WAL and compaction.
+        retentionSize: 42GiB
         resources:
           requests:
             cpu: 300m
@@ -151,7 +153,9 @@ spec:
                 - ReadWriteOnce
               resources:
                 requests:
-                  storage: 20Gi
+                  # Raising this needs the live PVC expanded by hand: a StatefulSet's
+                  # volumeClaimTemplates are immutable.
+                  storage: 50Gi
 
     alertmanager:
       # Email via the in-cluster postfix relay (network/smtp-mail) is the audit
