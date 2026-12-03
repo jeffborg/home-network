@@ -341,6 +341,9 @@
       ],
       matchDepNames: [
         '!app-template',
+        // The HA MCP servers live alongside Home Assistant but are a separate
+        // project with their own cadence; one PR bumps both instances.
+        '!ghcr.io/homeassistant-ai/ha-mcp',
       ],
       groupName: 'app images',
       additionalBranchPrefix: '{{parentDir}}-',
