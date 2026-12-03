@@ -1,0 +1,68 @@
+---
+# LVM volume groups behind the local-lvm / local-lvm-vgroot classes and the
+# Longhorn disk LV, from the lvm-localpv node exporter. Every alert names the
+# node (relabelled in openebs-system/helmrelease.yaml).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: lvm-alerts
+  namespace: monitoring-system
+  labels:
+    prometheus: k8s
+    role: alert-rules
+spec:
+  groups:
+    - name: lvm.rules
+      rules:
+        # Unallocated extents: what new local-lvm PVCs, resizes and snapshots draw on.
+        - alert: LvmVolumeGroupFreeLow
+          expr: lvm_vg_free_size_bytes / lvm_vg_total_size_bytes < 0.10
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "LVM {{ $labels.name }} on {{ $labels.node }} is down to {{ $value | humanizePercentage }} free"
+            description: "Little unallocated space left in {{ $labels.name }} on {{ $labels.node }}; new local-lvm volumes, resizes and snapshots there will fail."
+        # Classic (thick) snapshots copy-on-write into a fixed reservation and
+        # become invalid when it hits 100%.
+        - alert: LvmSnapshotFillingUp
+          expr: lvm_lv_snap_percent > 80
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "LVM snapshot {{ $labels.vg }}/{{ $labels.name }} on {{ $labels.node }} is {{ $value }}% full"
+            description: "Extend it or remove it before it reaches 100% and is invalidated."
+        - alert: LvmSnapshotAlmostFull
+          expr: lvm_lv_snap_percent > 95
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "LVM snapshot {{ $labels.vg }}/{{ $labels.name }} on {{ $labels.node }} is {{ $value }}% full"
+            description: "At 100% the snapshot is invalidated and its contents lost."
+        # 1 partial, 2 refresh needed, 3 mismatches exist (lvm-localpv's encoding).
+        - alert: LvmLogicalVolumeUnhealthy
+          expr: lvm_lv_health_status != 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "LVM volume {{ $labels.vg }}/{{ $labels.name }} on {{ $labels.node }} is unhealthy (status {{ $value }})"
+            description: "Health 1=partial (a PV is missing), 2=refresh needed, 3=mismatches. Check `lvs -a` on {{ $labels.node }}."
+        - alert: LvmVolumeGroupMissingPV
+          expr: lvm_vg_missing_pv_count > 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "LVM {{ $labels.name }} on {{ $labels.node }} is missing {{ $value }} physical volume(s)"
+            description: "A disk backing {{ $labels.name }} has gone; volumes on it are degraded or offline."
+        - alert: LvmMetricsMissing
+          expr: absent(lvm_vg_free_size_bytes)
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "No LVM metrics from lvm-localpv"
+            description: "Every alert in this file is inert. Check the lvm-localpv-node pods and their ServiceMonitor in openebs-system."

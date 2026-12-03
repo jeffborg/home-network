@@ -86,3 +86,27 @@ spec:
                     containers:
                       - name: csi-snapshotter
                         $patch: delete
+          # The chart's ServiceMonitor takes no relabelings, and the exporter's
+          # own `host` label is sometimes the pod name, so name each target by
+          # its node here; the LVM alerts and dashboard key on `node`.
+          - target:
+              kind: ServiceMonitor
+              name: lvm-localpv-node-servicemonitor
+            patch: |
+              apiVersion: monitoring.coreos.com/v1
+              kind: ServiceMonitor
+              metadata:
+                name: lvm-localpv-node-servicemonitor
+              spec:
+                endpoints:
+                  - port: metrics
+                    path: /metrics
+                    interval: 30s
+                    scrapeTimeout: 10s
+                    relabelings:
+                      - action: replace
+                        sourceLabels: [__meta_kubernetes_pod_node_name]
+                        targetLabel: instance
+                      - action: replace
+                        sourceLabels: [__meta_kubernetes_pod_node_name]
+                        targetLabel: node

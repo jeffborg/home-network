@@ -19,6 +19,7 @@ resources:
   - flux-prometheusrule.yaml
   - node-problem-prometheusrule.yaml
   - longhorn-prometheusrule.yaml
+  - lvm-prometheusrule.yaml
   - postgres-prometheusrule.yaml
   - idrac-prometheusrule.yaml
   - node-hardware-prometheusrule.yaml
