@@ -50,7 +50,9 @@ spec:
     # and the values schema rejects the old `logs` key outright.
     log:
       format: json
-      level: DEBUG
+      # DEBUG dumped the whole dynamic config on every provider event (~1.2 GB/day
+      # into Loki); access logs are separate and unaffected.
+      level: INFO
     accessLog:
       enabled: true
       format: json
