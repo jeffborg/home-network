@@ -98,13 +98,41 @@ spec:
           alert: SmartCTLDeviceTemperatureHighNoLimit
           expr: >-
             smartctl_device_temperature{temperature_type="current"} > 55 unless on (instance, device)
-            smartctl_device_temperature{temperature_type="op_limit_max"}
+            smartctl_device_temperature{temperature_type="op_limit_max"} unless on (instance, device)
+            smartctl_device{model_name=~"WDC WDS500G2B0A.*"}
           for: 15m
           annotations:
             summary: Device above 55C and publishes no temperature limit
             description: Device {{ $labels.device }} on instance {{ $labels.instance }} has been above 55C for 15m and reports no op_limit_max to compare against
           labels:
             severity: warning
+
+        # Models that publish no limit over SMART but whose datasheet gives one.
+        # WD Blue 3D NAND SATA SSD (WDS500G2B0A): 0-70C operating; it idles at ~57C.
+        smartCTLDeviceTemperatureHighWdBlue:
+          enabled: true
+          alert: SmartCTLDeviceTemperatureHighDatasheet
+          expr: >-
+            smartctl_device_temperature{temperature_type="current"} > 65 and on (instance, device)
+            smartctl_device{model_name=~"WDC WDS500G2B0A.*"}
+          for: 15m
+          annotations:
+            summary: Device within 5C of its datasheet operating limit
+            description: Device {{ $labels.device }} on {{ $labels.instance }} has been above 65C for 15m; its datasheet maximum is 70C
+          labels:
+            severity: warning
+        smartCTLDeviceTemperatureCriticalWdBlue:
+          enabled: true
+          alert: SmartCTLDeviceTemperatureCriticalDatasheet
+          expr: >-
+            smartctl_device_temperature{temperature_type="current"} > 68 and on (instance, device)
+            smartctl_device{model_name=~"WDC WDS500G2B0A.*"}
+          for: 5m
+          annotations:
+            summary: Device at its datasheet operating limit
+            description: Device {{ $labels.device }} on {{ $labels.instance }} is above 68C; its datasheet maximum is 70C
+          labels:
+            severity: critical
     resources:
       requests:
         cpu: 10m
