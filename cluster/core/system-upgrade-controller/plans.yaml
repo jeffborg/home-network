@@ -93,7 +93,7 @@ spec:
   serviceAccountName: system-upgrade
   upgrade:
     # Tag pinned, so SUC uses `version` only as the trigger, not as this tag.
-    image: busybox:1.37
+    image: busybox:1.38
     command: ["sh", "-euc"]
     args:
       - |
