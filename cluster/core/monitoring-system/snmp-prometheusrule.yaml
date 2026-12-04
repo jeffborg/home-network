@@ -23,6 +23,50 @@ spec:
     # joined in so alerts name the radio rather than its IP.
     - name: airmax.rules
       rules:
+        # Avaya ERS 5520 chassis (avaya_chassis module). Fans only report a state:
+        # 5 normal, 8 warning (stopped or slow), 10 fatal.
+        - alert: AvayaSwitchFanFault
+          expr: s5ChasComOperState{job="snmp-avaya",s5ChasComDescr=~".*Fan.*"} != 5
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Avaya switch {{ $labels.s5ChasComDescr }} is not normal (state {{ $value }})"
+            description: "8 = warning (stopped or slow), 10 = fatal. The switch carries the whole cluster; watch AvayaSwitchTemperatureHigh."
+        # 3 = removed: the redundant PSU slot is empty by design.
+        - alert: AvayaSwitchPowerSupplyFault
+          expr: s5ChasComOperState{job="snmp-avaya",s5ChasComDescr=~".*Power Supply.*"} != 5 and s5ChasComOperState{job="snmp-avaya",s5ChasComDescr=~".*Power Supply.*"} != 3
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Avaya switch {{ $labels.s5ChasComDescr }} is not normal (state {{ $value }})"
+            description: "A failing primary PSU takes every node's network with it."
+        # Runs ~68C with four dead fans; set against that baseline.
+        - alert: AvayaSwitchTemperatureHigh
+          expr: max(s5ChasTmpSnrTmpValue{job="snmp-avaya"}) > 75
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Avaya switch chassis is at {{ $value }}C"
+            description: "Normally ~68C (fans 1-4 already dead). Check airflow or swap in the spare switch."
+        - alert: AvayaSwitchTemperatureCritical
+          expr: max(s5ChasTmpSnrTmpValue{job="snmp-avaya"}) > 80
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Avaya switch chassis is at {{ $value }}C"
+            description: "Close to shutdown territory for the switch carrying the cluster."
+        - alert: AvayaSwitchPoeBudgetHigh
+          expr: max(pethMainPseConsumptionPower{job="snmp-avaya"} / pethMainPsePower{job="snmp-avaya"}) > 0.85
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Avaya switch PoE draw is at {{ $value | humanizePercentage }} of budget"
+            description: "New PoE devices may be refused power. Normally ~51W of 320W."
         - alert: AirmaxEthernetDown
           expr: |
             (ifOperStatus{job="snmp-airmax",ifDescr="eth0"} != 1)
