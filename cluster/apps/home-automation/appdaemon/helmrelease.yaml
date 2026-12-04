@@ -168,6 +168,7 @@ spec:
           hajimari.io/icon: 'home-automation'
           hajimari.io/appName: 'appdaemon'
           # hajimari.io/url
+          traefik.ingress.kubernetes.io/router.middlewares: home-automation-appdaemon-no-cache@kubernetescrd
         tls:
           - hosts:
             - appdaemon.${BASE_DOMAIN}
@@ -184,6 +185,7 @@ spec:
         className: traefik
         annotations:
           traefik.ingress.kubernetes.io/router.entrypoints: web
+          traefik.ingress.kubernetes.io/router.middlewares: home-automation-appdaemon-no-cache@kubernetescrd
         hosts:
           - host: appdaemon1.${BASE_DOMAIN}
             paths:
