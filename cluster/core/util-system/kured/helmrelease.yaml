@@ -47,7 +47,10 @@ spec:
       # one's fallout (e.g. LonghornVolumesNotHealthy during rebuilds) clears.
       prometheusUrl: http://kube-prometheus-stack-prometheus.monitoring-system.svc:9090
       alertFiringOnly: true
-      alertFilterRegexp: ^(Watchdog|InfoInhibitor|KuredRebootRequired)$
+      # kured reads Prometheus, so Alertmanager silences don't apply: alerts that
+      # are no reason to hold a reboot are listed here instead (link events, disk
+      # heat, backup freshness). Anything not listed still blocks.
+      alertFilterRegexp: ^(Watchdog|InfoInhibitor|KuredRebootRequired|AirmaxRebooted|AirmaxReconnected|SmartCTLDeviceTemperature.*|Velero.*|LonghornBackupStale)$
       # These pods sit behind PDBs that allow 0 disruptions (Longhorn instance
       # managers, the CNPG primary), so evicting them blocks forever. They are
       # left in place and restart with the node, as on a k3s hop.
