@@ -1,7 +1,7 @@
 ---
 # k3s rollout Plans, owned by Flux (#2837). Pinned, not channel-tracked.
 #
-# Renovate DOES manage the three `version:` fields below, but only within the minor
+# Renovate DOES manage the two `version:` fields below, but only within the minor
 # the cluster is already on -- `.github/renovate.json5` caps it with
 # an `allowedVersions` regex pinned to that minor -- because a minor is a
 # staircase step gated on Longhorn, Flux and cert-manager (#2833). Patch bumps
@@ -66,40 +66,3 @@ spec:
   serviceAccountName: system-upgrade
   upgrade:
     image: rancher/k3s-upgrade
----
-# k3s never deletes old version dirs under /var/lib/rancher/k3s/data (it only
-# rotates `current` -> `previous`), so each release leaves ~270 MB per node.
-# Same `version:` as the k3s Plans (renovate bumps all three), so every bump
-# reruns this on every node. Keeps current, previous and `cni` (whose `cni`
-# symlink points into current); deletes only other 64-hex version dirs.
-apiVersion: upgrade.cattle.io/v1
-kind: Plan
-metadata:
-  name: cleanup-plan
-spec:
-  version: v1.36.7+k3s1
-  concurrency: 6
-  cordon: false
-  nodeSelector:
-    matchExpressions:
-      - key: kubernetes.io/os
-        operator: In
-        values: ["linux"]
-  # Best effort: waits for the agent roll, which itself waits for the servers.
-  # Running early is still safe, as current/previous are always kept.
-  prepare:
-    image: rancher/k3s-upgrade
-    args: ["prepare", "agent-plan"]
-  serviceAccountName: system-upgrade
-  upgrade:
-    # Tag pinned, so SUC uses `version` only as the trigger, not as this tag.
-    image: busybox:1.38
-    command: ["sh", "-euc"]
-    args:
-      - |
-        cd /host/var/lib/rancher/k3s/data
-        cur=$(basename "$(readlink current)"); prev=$(basename "$(readlink previous)")
-        [ -d "$cur" ] && [ -d "$prev" ] || { echo "current/previous unresolved; skipping"; exit 0; }
-        for d in $(ls | grep -E '^[0-9a-f]{64}$'); do
-          [ "$d" = "$cur" ] || [ "$d" = "$prev" ] || { rm -rf -- "$d"; echo "removed $d"; }
-        done
