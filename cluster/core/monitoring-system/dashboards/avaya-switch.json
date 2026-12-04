@@ -4047,6 +4047,142 @@
         "type": "prometheus",
         "uid": "prometheus"
       }
+    },
+    {
+      "type": "timeseries",
+      "title": "Chassis temperature",
+      "id": 12,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 44
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "#EAB839",
+                "value": 75
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          },
+          "custom": {
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(s5ChasTmpSnrTmpValue{job=\"snmp-avaya\"})",
+          "legendFormat": "chassis"
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "title": "Fans and power supplies",
+      "id": 13,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 44
+      },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "3": {
+                  "text": "removed",
+                  "color": "text"
+                },
+                "5": {
+                  "text": "normal",
+                  "color": "green"
+                },
+                "8": {
+                  "text": "warning",
+                  "color": "orange"
+                },
+                "9": {
+                  "text": "non-fatal error",
+                  "color": "orange"
+                },
+                "10": {
+                  "text": "FATAL",
+                  "color": "red"
+                }
+              }
+            }
+          ],
+          "custom": {
+            "cellOptions": {
+              "type": "color-text"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (s5ChasComDescr) (s5ChasComOperState{job=\"snmp-avaya\",s5ChasComDescr=~\".*(Fan|Power Supply).*\"})",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "s5ChasComDescr": "Component",
+              "Value": "State"
+            }
+          }
+        }
+      ]
     }
   ]
 }
