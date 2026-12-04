@@ -30,6 +30,7 @@ resources:
   - unifi-prometheusrule.yaml
   - prometheus-storage-prometheusrule.yaml
   - cert-manager-prometheusrule.yaml
+  - smtp-prometheusrule.yaml
   - snmp-exporter-configmap.yaml
   - snmp-scrapeconfig-ubiquiti.yaml
   - snmp-scrapeconfig-avaya.yaml
@@ -92,6 +93,9 @@ configMapGenerator:
   - name: grafana-dashboard-evcc
     files:
       - dashboards/evcc.json
+  - name: grafana-dashboard-smtp-relay
+    files:
+      - dashboards/smtp-relay.json
 generatorOptions:
   disableNameSuffixHash: true
   labels:

@@ -1,0 +1,36 @@
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: smtp-relay
+  namespace: monitoring-system
+spec:
+  groups:
+    # network/smtp-mail, the postfix relay to SES. Alertmanager email rides on it, so these
+    # alerts only reach Slack/Pushover while it is broken.
+    - name: smtp-relay
+      rules:
+        - alert: SmtpRelayDown
+          expr: absent(up{job="smtp-mail-metrics"} == 1) or postfix_up == 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'SMTP relay (or its exporter) is down{{ with $labels.path }}: {{ . }} unreadable{{ end }}'
+            description: 'Check `kubectl -n network logs smtp-mail-0 -c mail` and the exporter container.'
+        - alert: SmtpRelayBounced
+          expr: sum(increase(postfix_smtp_messages_processed_total{status="bounced"}[1h])) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: 'SMTP relay bounced {{ $value | humanize }} message(s) in the last hour'
+            description: 'Search the mail container log for `status=bounced` for the upstream reply.'
+        # A single deferral is a normal retry; a message still waiting after 30m is not.
+        - alert: SmtpRelayQueueStuck
+          expr: sum(postfix_showq_message_age_seconds_count{queue="deferred"}) > 0
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: '{{ $value }} message(s) stuck in the SMTP relay deferred queue'
+            description: 'Run `postqueue -p` in smtp-mail-0 for the deferral reason (often SES auth or a rejected sender).'
