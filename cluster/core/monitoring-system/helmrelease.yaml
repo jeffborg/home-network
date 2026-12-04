@@ -774,6 +774,9 @@ spec:
                       gauge:
                         path: [status, creationTime]
                     labelsFromPath:
+                      # One series per snapshot; without it the ~5 kept per
+                      # node/storage share labels and Prometheus drops all but one.
+                      snapshot: [metadata, name]
                       node: [spec, nodeName]
                       storage: [metadata, labels, etcd.k3s.cattle.io/snapshot-storage-node]
                       ready: [status, readyToUse]
