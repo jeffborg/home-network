@@ -53,6 +53,11 @@ spec:
         sender_canonical_maps: regexp:/etc/postfix/sender_canonical
     secret:
       RELAYHOST_PASSWORD: ${SMTP_PASS}
+    # postfix-exporter sidecar: tails a mail.log rsyslog writes to the PVC, and reads showq for queue depth.
+    metrics:
+      enabled: true
+      serviceMonitor:
+        enabled: true
     persistence:
       storageClass: longhorn
     # See configmap-sasl-xoauth2.yaml: gives the bundled sasl-xoauth2 plugin the
