@@ -1,0 +1,59 @@
+# Password for the `netdisco` role (cluster.yaml managed.roles). Rotating means
+# updating db-password in cluster/apps/web-util/netdisco/secret.sops.yaml too.
+apiVersion: v1
+kind: Secret
+metadata:
+    name: postgres-role-netdisco
+    namespace: database-system
+type: kubernetes.io/basic-auth
+stringData:
+    username: ENC[AES256_GCM,data:pmINNt5w/9c=,iv:3+NfqGwDCt/ZrHEhb3NB62BkFh3dsTB/mBLg09Ui7I0=,tag:MSyg+AuHxCy5iYEFl5mLLQ==,type:str]
+    password: ENC[AES256_GCM,data:mExIZ/ccRp2QKe4LePpE93RlIKB+2zEgFpeY1csVoJL0bR/lepd/zT7adQ==,iv:B31PNkd082JkQkwhVlA47JoGo81rkZSgvrszNVUF/Rs=,tag:xKZm6mF/tRY0JcEQzqnNPg==,type:str]
+sops:
+    encrypted_regex: ((?i)(pass|secret($|[^N])|key|token|^data$|^stringData))
+    lastmodified: "2026-12-05T19:45:25Z"
+    mac: ENC[AES256_GCM,data:JznlEecVqZihD513H1AlI6dJw3sS3WacyeO2/YyxPEFliwRcIB005vv38l41k8tRFlJeLTRIEIddlNp/D370aW2zQGcpAVK697hABI/5mOo8Ml5yjoSshIoNKPDuIg3oeMhachumhgvO2+rRYcw8EyrNtlqAgXiit5it+gPlAOI=,iv:VqxLflePjzKC4W2lD4KByjT1RQvUpZbiF0F5f5FMvqg=,tag:UdOEgVpxNE1cyUbZDCJhyg==,type:str]
+    pgp:
+        - created_at: "2026-12-05T19:45:25Z"
+          enc: |-
+            -----BEGIN PGP MESSAGE-----
+
+            hQIMA/M6fje6Wa1jAQ/7B0lMu8b92WjK78YWnc8QSL+fEr3Nz72L1B3HqJq1BIxx
+            gCnOx75i7FaRI7VF1Dvys4C9l9h0G18QufhNkhFfWrfPmy0RQOujMxhB1N7B9OuG
+            3+T1adZ6uZ0mXTp5V0aQZRkURuJTrCTu0yGm3ZDUVsw4OKJe981iO3wSruA480nm
+            uiojkj01trnNGD/oZBwBFRypALw2oSbMqTl9yBY88VrSnRUNC4GlMezfiJf/MD/K
+            rRb9StjObQsSSymCzl4GzjHGl4Gp433viibn3OA0s/32wNaDp0J0Q0bV+KEjQKSE
+            JLIxulY7+ePHmS7Ya2vQ49CUJBVD9zftAXz4khT+0FY5hTXVf5aaXuwJyZTBO7/U
+            eC4OFl49gbLE5ZnYbzyKGsgVpBNveQqgX1qy/tP9f4KCSbq6tSI4O3nHsauEwAZe
+            vcp8eRcPW2aNifcQE2QN4vdzCU+pSWRCW4e0SscoKEpEnvnZPDlevv2gn0xRx70a
+            wrv7jrKVeAlrslldvUHnHYL+BMA6ff7szKUdxJv6ii9tAxD9jpC83S6Wxc317ifN
+            09UHOco0QKs2UfZ+KuOyTPm+9OBKWItIV99YXlFs8s78LOq1im64dFbqRvx+6RzM
+            bEKQbTyvh6HySSkibfC6TRbEsBFTHedMzsw7jqzM8crBgSSZU/Vwi88LqGynNALU
+            ZgEJAhDEwKEJV5cPgQnmJpwhb6IyV7FBJKvIh8EEYqKLYFTrWOPZSihdeJXU5AfG
+            4Tjo9t1HYEndGIyLpcAtDXcLVoDqDtwlO9TUDuRFnlSnxpSjtifRrK+gL9COoPMe
+            g9tCkwdFYA==
+            =H8lv
+            -----END PGP MESSAGE-----
+          fp: E1B9ED7DD949E306B657E2EB001154C49571BA66
+        - created_at: "2026-12-05T19:45:25Z"
+          enc: |-
+            -----BEGIN PGP MESSAGE-----
+
+            hQIMA/wevS2MWPqcAQ/9H2gFRY7C5X7gA3aNwmXek/Mmx3CMuVelDvwq9aIVcw5W
+            wUcaTYAZ+1j8HASbRwOEf2Dq+SWlmtQcjQaY7z9VVoarZaycIk7ReL/hlV58s6+O
+            jckmH7RNzaGh6Ba6cQnj5kUUp4F3It1h0EU67FkKiV9u6JmVWt56Ubw1tzdJmmdK
+            0tTYvBgFjLde6j21+loNLKcDOBb9o0QLVvXUYrezOtm+HMkJk4ELeHz1dPlpGf7G
+            69gtHNlp+6AmT98JvxNtwlhg6OQL07o6B5uA7EOtL1m//9tuXZc8q4unoTYzm44K
+            O/J4pzkY9Kb7dZQfDnQ4jk8QwmqKEFh0RH8z66QbJhU0E5mT3CLSw+ugSDAbmLq3
+            tCmgbFLRJmGe0LfQteE9B+qeauvYUjA3inyHZrN9RbKCVzYNGrcfEAhJMWoQ1cQJ
+            waKOwKGP5PEbUouB+/wJLvMeiQAieGpqXEg1KadflMTIDrlRF51hvgHneohviZZb
+            d9JSZoNNz7f4c6cy+6Ozjt0OtrCorNgFAcRPiWz14cKE074wxkfFT9NT7Xz9Ajjn
+            rNnlkEtrqm0/YKUmdh8czTeJ/14WJwBoLO63VyRx1HYqzB/KDjjfqrjuopFw706Z
+            HHKkWFQ61UpwWL8P/qc0cvF8Y8gtu2Wa7UZtYBY3rNIKW1Amv61ZKmT4E1XX+KHU
+            ZgEJAhBTEXLPxZxdPTcQeer6YeIlfI0XLeM7Bnw3c9ltwMYKZSlAAzz3C/VgBfQ9
+            kbokFGk2N0yjDBEcQh+YYuRap4vNLbeRXpoIWuaqyWzPXsQHpt3dNGRO+1hqfK4w
+            1GnkRG7Kpg==
+            =/Rv1
+            -----END PGP MESSAGE-----
+          fp: DC28FBF0B880CCFC8CC1F5144447FB4C8CBA9DE0
+    version: 3.13.2

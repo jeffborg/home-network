@@ -1,0 +1,10 @@
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: netdisco
+  namespace: flux-system
+spec:
+  interval: 2h
+  url: https://netdisco.org/helm-charts
+  timeout: 3m

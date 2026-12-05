@@ -6,3 +6,4 @@ resources:
     - 9router
     - middleware-authelia.yaml
     - pricebuddy
+    - netdisco
