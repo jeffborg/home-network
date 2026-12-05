@@ -219,7 +219,7 @@ spec:
           - source_matchers:
               - 'alertname = AirmaxLinkDown'
             target_matchers:
-              - 'alertname =~ SNMPDeviceDown|AirmaxEthernet.*|AirmaxSignalWeak|AirmaxCapacityLow|AirmaxLinkQualityLow|AirmaxReconnected'
+              - 'alertname =~ SNMPDevice(Down|Flapping)|AirmaxEthernet.*|AirmaxSignalWeak|AirmaxCapacityLow|AirmaxLinkQualityLow|AirmaxReconnected'
             equal: ['link']
           - source_matchers:
               - 'alertname = SNMPDeviceDown'
