@@ -19,6 +19,26 @@ spec:
           annotations:
             summary: "SNMP device down (instance {{ $labels.instance }})"
             description: "SNMP target {{ $labels.instance }} has been unreachable for more than 5 minutes."
+        # A flapping device never stays down long enough for SNMPDeviceDown.
+        - alert: SNMPDeviceFlapping
+          expr: |
+            (avg_over_time(up{job=~"snmp-.*"}[30m]) < 0.9)
+              and (changes(up{job=~"snmp-.*"}[30m]) > 2)
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "SNMP device flapping (instance {{ $labels.instance }})"
+            description: "{{ $labels.instance }} was reachable only {{ $value | humanizePercentage }} of the last 30m, in repeated short drops."
+        # Same for switch ports: AirmaxSwitchPortDown's `for` never fires on a flap.
+        - alert: SwitchPortFlapping
+          expr: changes(ifOperStatus{job="snmp-avaya"}[30m]) > 8
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Switch port {{ $labels.ifIndex }} flapping ({{ $value }} state changes in 30m)"
+            description: "Link keeps dropping and coming back; usually the cable, a connector or the PoE injector."
     # airMAX point-to-point links (sam, dad) and the garage bridge. sysName is
     # joined in so alerts name the radio rather than its IP.
     - name: airmax.rules
