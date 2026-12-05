@@ -13,3 +13,4 @@ resources:
   - longhorn.yaml
   - mailu.yaml
   - controlplaneio-fluxcd.yaml
+  - netdisco.yaml

@@ -1,0 +1,142 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: netdisco
+  namespace: web-util
+spec:
+  interval: 10m
+  chart:
+    spec:
+      # renovate: registryUrl=https://netdisco.org/helm-charts
+      chart: netdisco
+      version: 0.5.7
+      sourceRef:
+        kind: HelmRepository
+        name: netdisco
+        namespace: flux-system
+      interval: 10m
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    image:
+      # The chart appends -web / -backend; its default is `latest`.
+      tag: "2.122000"
+    db:
+      host: postgres-rw.database-system.svc.cluster.local
+      name: netdisco
+      user: netdisco
+      existingSecret: netdisco-secrets
+    netdisco:
+      extraConfig: |
+        logger: console
+        health_path: /health
+        # Authelia gates the host; everyone past it is the admin user "guest".
+        no_auth: true
+        # Read-only here; the write community comes from NETDISCO_RW_COMMUNITY.
+        # A non-empty device_auth also stops netdisco defaulting to "private".
+        device_auth:
+          - tag: default_v2_readonly
+            community: public
+            read: true
+            write: false
+    web:
+      env:
+        - name: NETDISCO_RW_COMMUNITY
+          valueFrom:
+            secretKeyRef:
+              name: netdisco-secrets
+              key: rw-community
+      livenessProbe:
+        httpGet:
+          path: /health
+          port: http
+        initialDelaySeconds: 30
+        periodSeconds: 30
+        timeoutSeconds: 5
+      readinessProbe:
+        httpGet:
+          path: /health
+          port: http
+        initialDelaySeconds: 15
+        periodSeconds: 10
+        timeoutSeconds: 5
+      resources:
+        requests:
+          cpu: 20m
+          memory: 192Mi
+        limits:
+          memory: 512Mi
+    backend:
+      # Also the db-init Job's env. updatedb.sh runs under `set -u` and the chart
+      # sets neither of the first two.
+      env:
+        - name: DEPLOY_ADMIN_USER
+          value: "YES"
+        - name: NETDISCO_CURRENT_PG_VERSION
+          value: "18"
+        - name: NETDISCO_RW_COMMUNITY
+          valueFrom:
+            secretKeyRef:
+              name: netdisco-secrets
+              key: rw-community
+      resources:
+        requests:
+          cpu: 50m
+          memory: 256Mi
+        limits:
+          memory: 1Gi
+    # nd-site-local only holds optional plugins.
+    persistence:
+      enabled: false
+---
+# The chart only ships Ingress / OpenShift Route.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: netdisco
+  namespace: web-util
+spec:
+  hostnames:
+    - netdisco.${EXTERNAL_DOMAIN}
+  parentRefs:
+    - name: internal
+      namespace: network-system
+      sectionName: websecure
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: authelia-forwardauth
+      backendRefs:
+        - name: netdisco-web
+          port: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: netdisco-http-redirect
+  namespace: web-util
+spec:
+  hostnames:
+    - netdisco.${EXTERNAL_DOMAIN}
+  parentRefs:
+    - name: internal
+      namespace: network-system
+      sectionName: web
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 301

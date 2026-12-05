@@ -114,3 +114,15 @@ spec:
   cluster:
     name: postgres
   databaseReclaimPolicy: retain
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: netdisco
+  namespace: database-system
+spec:
+  name: netdisco
+  owner: netdisco
+  cluster:
+    name: postgres
+  databaseReclaimPolicy: retain
