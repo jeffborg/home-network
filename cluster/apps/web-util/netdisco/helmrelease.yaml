@@ -90,53 +90,17 @@ spec:
           memory: 256Mi
         limits:
           memory: 1Gi
+    ingress:
+      enabled: true
+      className: traefik
+      host: netdisco.${EXTERNAL_DOMAIN}
+      annotations:
+        cert-manager.io/cluster-issuer: letsencrypt
+        traefik.ingress.kubernetes.io/router.middlewares: network-system-https-redirectscheme@kubernetescrd,web-util-authelia-forwardauth@kubernetescrd
+      tls:
+        - secretName: netdisco-tls
+          hosts:
+            - netdisco.${EXTERNAL_DOMAIN}
     # nd-site-local only holds optional plugins.
     persistence:
       enabled: false
----
-# The chart only ships Ingress / OpenShift Route.
-apiVersion: gateway.networking.k8s.io/v1
-kind: HTTPRoute
-metadata:
-  name: netdisco
-  namespace: web-util
-spec:
-  hostnames:
-    - netdisco.${EXTERNAL_DOMAIN}
-  parentRefs:
-    - name: internal
-      namespace: network-system
-      sectionName: websecure
-  rules:
-    - matches:
-        - path:
-            type: PathPrefix
-            value: /
-      filters:
-        - type: ExtensionRef
-          extensionRef:
-            group: traefik.io
-            kind: Middleware
-            name: authelia-forwardauth
-      backendRefs:
-        - name: netdisco-web
-          port: 80
----
-apiVersion: gateway.networking.k8s.io/v1
-kind: HTTPRoute
-metadata:
-  name: netdisco-http-redirect
-  namespace: web-util
-spec:
-  hostnames:
-    - netdisco.${EXTERNAL_DOMAIN}
-  parentRefs:
-    - name: internal
-      namespace: network-system
-      sectionName: web
-  rules:
-    - filters:
-        - type: RequestRedirect
-          requestRedirect:
-            scheme: https
-            statusCode: 301
