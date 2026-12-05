@@ -42,6 +42,9 @@ spec:
         no_auth: true
         # Read-only here; the write community comes from NETDISCO_RW_COMMUNITY.
         # A non-empty device_auth also stops netdisco defaulting to "private".
+        # Default is 2x node cores; one switch doesn't need that many.
+        workers:
+          tasks: 4
         device_auth:
           - tag: default_v2_readonly
             community: public
@@ -68,12 +71,13 @@ spec:
         initialDelaySeconds: 15
         periodSeconds: 10
         timeoutSeconds: 5
+      # Starman preforks 5 Perl workers; 512Mi was OOMKilled at startup.
       resources:
         requests:
           cpu: 20m
-          memory: 192Mi
+          memory: 384Mi
         limits:
-          memory: 512Mi
+          memory: 1Gi
     backend:
       # Also the db-init Job's env. updatedb.sh runs under `set -u` and the chart
       # sets neither of the first two.
