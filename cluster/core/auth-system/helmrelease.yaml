@@ -78,6 +78,12 @@ spec:
         secret: auth-tls
     configMap:
       theme: dark
+      # forward-auth carries the full request URL in X-Forwarded-Uri; the 4096
+      # default 431s long query strings (Netdisco's DataTables requests).
+      server:
+        buffers:
+          read: 16384
+          write: 16384
       authentication_backend:
         file:
           enabled: true
