@@ -31,6 +31,7 @@ resources:
   - prometheus-storage-prometheusrule.yaml
   - cert-manager-prometheusrule.yaml
   - smtp-prometheusrule.yaml
+  - oxidized-prometheusrule.yaml
   - snmp-exporter-configmap.yaml
   - snmp-scrapeconfig-ubiquiti.yaml
   - snmp-scrapeconfig-avaya.yaml
@@ -40,6 +41,9 @@ resources:
   - unpoller.yaml
   - airos-exporter.yaml
   - airmax-rebooter.yaml
+  - oxidized-secret.sops.yaml
+  - middleware-authelia.yaml
+  - oxidized.yaml
   - ipmi-exporter.yaml
   - snmp-scrapeconfig-idrac.yaml
   - oauth2-proxy.yaml
@@ -96,6 +100,9 @@ configMapGenerator:
   - name: grafana-dashboard-smtp-relay
     files:
       - dashboards/smtp-relay.json
+  - name: grafana-dashboard-oxidized
+    files:
+      - dashboards/oxidized.json
 generatorOptions:
   disableNameSuffixHash: true
   labels:

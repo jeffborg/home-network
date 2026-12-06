@@ -1,0 +1,45 @@
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: oxidized
+  namespace: monitoring-system
+spec:
+  groups:
+    # Device config backups (oxidized.yaml). Status: 2 success, 1 never, 0 failed.
+    # Oxidized polls hourly, so `for` spans a few attempts.
+    - name: oxidized
+      rules:
+        - alert: OxidizedDown
+          expr: absent(up{namespace="monitoring-system",service="oxidized"} == 1) or oxidized_status == 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: Oxidized (or its exporter) is down; device configs are not being backed up
+            description: 'Check `kubectl -n monitoring-system logs deploy/oxidized -c app`.'
+        - alert: OxidizedBackupFailing
+          expr: oxidized_device_status == 0
+          for: 3h
+          labels:
+            severity: warning
+          annotations:
+            summary: 'Config backup of {{ $labels.name }} ({{ $labels.model }}) has been failing for 3h'
+            description: 'The Oxidized log names the cause (login, timeout, prompt). The last good config is still in its history.'
+        - alert: OxidizedNeverBackedUp
+          expr: oxidized_device_status == 1
+          for: 3h
+          labels:
+            severity: warning
+          annotations:
+            summary: 'Oxidized has never backed up {{ $labels.name }} ({{ $labels.model }})'
+            description: 'New device, or every attempt so far has failed before connecting.'
+        # Attempts stopped altogether (the scheduler is stuck), as opposed to failing.
+        - alert: OxidizedBackupStale
+          expr: (time() - oxidized_device_last_backup_end > 4 * 3600) and oxidized_device_status != 1
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'No backup attempt for {{ $labels.name }} in {{ $value | humanizeDuration }}'
+            description: 'Oxidized polls hourly; restart the pod if its worker has hung.'
