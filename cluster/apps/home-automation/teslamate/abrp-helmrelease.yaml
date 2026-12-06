@@ -41,7 +41,7 @@ spec:
           app:
             image:
               repository: fetzu/teslamate-abrp
-              tag: 4.0.2
+              tag: 4.1.0
               pullPolicy: Always
             env:
               MQTT_SERVER: mqtt-mosquitto
