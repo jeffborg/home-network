@@ -114,9 +114,14 @@ spec:
           annotations:
             summary: "airMAX {{ $labels.link }}: {{ $labels.sysName }} ethernet at {{ $value | humanize }}b/s"
             description: "Ethernet negotiated below its expected speed; usually a bad pair in the cable, the PoE injector or a connector."
-        # Drives airmax-rebooter: one reboot to make the link renegotiate. airOS 8
-        # radios only. Needs 12h uptime and no reboot in the last day, so a cable
-        # that is really bad gets one attempt a day, not a reboot loop.
+        # Present only while eth0 has held gigabit for the past hour; its value is
+        # when. Feeds AirmaxEthernetSlowAutoReboot's "was it at gigabit since boot".
+        - record: airmax:eth0_stable_gigabit_timestamp
+          expr: |
+            timestamp(min_over_time(ifSpeed{job="snmp-airmax",ifDescr="eth0",link=~"sam|dad"}[1h]) >= 1e9)
+        # Drives airmax-rebooter: one reboot per drop from gigabit. It must have held
+        # gigabit for a full hour since this boot, so a reboot that comes back slow
+        # never retries; and at most one auto-reboot per radio per day.
         - alert: AirmaxEthernetSlowAutoReboot
           expr: |
             (
@@ -124,8 +129,11 @@ spec:
                 ifSpeed{job="snmp-airmax",ifDescr="eth0",link=~"sam|dad"} < 1e9
                 and on(instance) (ifOperStatus{job="snmp-airmax",ifDescr="eth0"} == 1)
               )
-              and on(instance) (sysUpTime{job="snmp-airmax"} / 100 > 43200)
-              unless on(instance) (min_over_time(sysUpTime{job="snmp-airmax"}[1d]) / 100 < 43200)
+              and on(instance) (
+                max_over_time(airmax:eth0_stable_gigabit_timestamp[2d]) - 3600
+                  > on(instance) (time() - sysUpTime{job="snmp-airmax"} / 100)
+              )
+              unless on(instance) max_over_time(ALERTS{alertname="AirmaxEthernetSlowAutoReboot",alertstate="firing"}[1d])
             )
               * on(instance) group_left(sysName) sysName{job="snmp-airmax"}
           for: 15m
@@ -133,7 +141,7 @@ spec:
             severity: info
           annotations:
             summary: "airMAX {{ $labels.link }}: auto-rebooting {{ $labels.sysName }} ({{ $labels.instance }}) to renegotiate its slow ethernet"
-            description: "Ethernet has been below 1 Gb/s for 15m; airmax-rebooter makes one reboot attempt. Check its logs for the outcome."
+            description: "Ethernet dropped from gigabit and has been slow for 15m; airmax-rebooter makes one reboot attempt. If it comes back slow there is no retry. Check its logs for the outcome."
         - alert: AirmaxEthernetErrors
           expr: |
             (

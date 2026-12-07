@@ -1,0 +1,131 @@
+# promtool unit tests for AirmaxEthernetSlowAutoReboot; run scripts/test-prometheus-rules.sh.
+# ifSpeed: 1e9 = gigabit, 1e8 = 100M. sysUpTime is in hundredths: +6000 per minute.
+rule_files:
+  - snmp-rules.yaml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      # dropped: gigabit for 3h, then 100M from 180m.
+      - series: 'ifSpeed{job="snmp-airmax",ifDescr="eth0",link="sam",instance="dropped"}'
+        values: '1e9x179 1e8x1920'
+      - series: 'sysUpTime{job="snmp-airmax",link="sam",instance="dropped"}'
+        values: '100000000+6000x2100'
+      # comes-back-slow: same drop, rebooted at 200m, comes back at 100M.
+      - series: 'ifSpeed{job="snmp-airmax",ifDescr="eth0",link="sam",instance="comes-back-slow"}'
+        values: '1e9x179 1e8x1920'
+      - series: 'sysUpTime{job="snmp-airmax",link="sam",instance="comes-back-slow"}'
+        values: '100000000+6000x199 0+6000x1900'
+      # boots-slow: at 100M from boot, never at gigabit.
+      - series: 'ifSpeed{job="snmp-airmax",ifDescr="eth0",link="sam",instance="boots-slow"}'
+        values: '1e8x2100'
+      - series: 'sysUpTime{job="snmp-airmax",link="sam",instance="boots-slow"}'
+        values: '0+6000x2100'
+      # flaps: back at gigabit after its reboot, but never for a whole hour.
+      - series: 'ifSpeed{job="snmp-airmax",ifDescr="eth0",link="sam",instance="flaps"}'
+        values: '1e9x179 1e8x19 1e9x29 1e8x9 1e9x49 1e8x9 1e9x29 1e8x1790'
+      - series: 'sysUpTime{job="snmp-airmax",link="sam",instance="flaps"}'
+        values: '100000000+6000x199 0+6000x1900'
+      # redrop-held: recovers to gigabit for 200m after its reboot, drops again at
+      # 400m: held until a day after the first auto-reboot, then retried once.
+      - series: 'ifSpeed{job="snmp-airmax",ifDescr="eth0",link="dad",instance="redrop-held"}'
+        values: '1e9x179 1e8x19 1e9x199 1e8x1700'
+      - series: 'sysUpTime{job="snmp-airmax",link="dad",instance="redrop-held"}'
+        values: '100000000+6000x199 0+6000x1900'
+      # redrop-fresh: recovers to gigabit for 30h, then drops: a new event.
+      - series: 'ifSpeed{job="snmp-airmax",ifDescr="eth0",link="dad",instance="redrop-fresh"}'
+        values: '1e9x179 1e8x19 1e9x1799 1e8x100'
+      - series: 'sysUpTime{job="snmp-airmax",link="dad",instance="redrop-fresh"}'
+        values: '100000000+6000x199 0+6000x1900'
+      # Link up and a sysName for every radio.
+      - series: 'ifOperStatus{job="snmp-airmax",ifDescr="eth0",instance="dropped"}'
+        values: '1x2100'
+      - series: 'ifOperStatus{job="snmp-airmax",ifDescr="eth0",instance="comes-back-slow"}'
+        values: '1x2100'
+      - series: 'ifOperStatus{job="snmp-airmax",ifDescr="eth0",instance="boots-slow"}'
+        values: '1x2100'
+      - series: 'ifOperStatus{job="snmp-airmax",ifDescr="eth0",instance="flaps"}'
+        values: '1x2100'
+      - series: 'ifOperStatus{job="snmp-airmax",ifDescr="eth0",instance="redrop-held"}'
+        values: '1x2100'
+      - series: 'ifOperStatus{job="snmp-airmax",ifDescr="eth0",instance="redrop-fresh"}'
+        values: '1x2100'
+      - series: 'sysName{job="snmp-airmax",instance="dropped",sysName="dropped"}'
+        values: '1x2100'
+      - series: 'sysName{job="snmp-airmax",instance="comes-back-slow",sysName="comes-back-slow"}'
+        values: '1x2100'
+      - series: 'sysName{job="snmp-airmax",instance="boots-slow",sysName="boots-slow"}'
+        values: '1x2100'
+      - series: 'sysName{job="snmp-airmax",instance="flaps",sysName="flaps"}'
+        values: '1x2100'
+      - series: 'sysName{job="snmp-airmax",instance="redrop-held",sysName="redrop-held"}'
+        values: '1x2100'
+      - series: 'sysName{job="snmp-airmax",instance="redrop-fresh",sysName="redrop-fresh"}'
+        values: '1x2100'
+    alert_rule_test:
+      # not yet: slow for 14m
+      - eval_time: 194m
+        alertname: AirmaxEthernetSlowAutoReboot
+        exp_alerts: []
+      # every radio that dropped from gigabit fires once; boots-slow never
+      - eval_time: 195m
+        alertname: AirmaxEthernetSlowAutoReboot
+        exp_alerts:
+          - exp_labels: {severity: info, job: snmp-airmax, ifDescr: eth0, link: sam, instance: comes-back-slow, sysName: comes-back-slow}
+            exp_annotations:
+              summary: "airMAX sam: auto-rebooting comes-back-slow (comes-back-slow) to renegotiate its slow ethernet"
+              description: "Ethernet dropped from gigabit and has been slow for 15m; airmax-rebooter makes one reboot attempt. If it comes back slow there is no retry. Check its logs for the outcome."
+          - exp_labels: {severity: info, job: snmp-airmax, ifDescr: eth0, link: sam, instance: dropped, sysName: dropped}
+            exp_annotations:
+              summary: "airMAX sam: auto-rebooting dropped (dropped) to renegotiate its slow ethernet"
+              description: "Ethernet dropped from gigabit and has been slow for 15m; airmax-rebooter makes one reboot attempt. If it comes back slow there is no retry. Check its logs for the outcome."
+          - exp_labels: {severity: info, job: snmp-airmax, ifDescr: eth0, link: sam, instance: flaps, sysName: flaps}
+            exp_annotations:
+              summary: "airMAX sam: auto-rebooting flaps (flaps) to renegotiate its slow ethernet"
+              description: "Ethernet dropped from gigabit and has been slow for 15m; airmax-rebooter makes one reboot attempt. If it comes back slow there is no retry. Check its logs for the outcome."
+          - exp_labels: {severity: info, job: snmp-airmax, ifDescr: eth0, link: dad, instance: redrop-fresh, sysName: redrop-fresh}
+            exp_annotations:
+              summary: "airMAX dad: auto-rebooting redrop-fresh (redrop-fresh) to renegotiate its slow ethernet"
+              description: "Ethernet dropped from gigabit and has been slow for 15m; airmax-rebooter makes one reboot attempt. If it comes back slow there is no retry. Check its logs for the outcome."
+          - exp_labels: {severity: info, job: snmp-airmax, ifDescr: eth0, link: dad, instance: redrop-held, sysName: redrop-held}
+            exp_annotations:
+              summary: "airMAX dad: auto-rebooting redrop-held (redrop-held) to renegotiate its slow ethernet"
+              description: "Ethernet dropped from gigabit and has been slow for 15m; airmax-rebooter makes one reboot attempt. If it comes back slow there is no retry. Check its logs for the outcome."
+      # one evaluation only: its own firing holds it off
+      - eval_time: 196m
+        alertname: AirmaxEthernetSlowAutoReboot
+        exp_alerts: []
+      # redrop-held dropped again, but within a day of its auto-reboot
+      - eval_time: 420m
+        alertname: AirmaxEthernetSlowAutoReboot
+        exp_alerts: []
+      - eval_time: 1649m
+        alertname: AirmaxEthernetSlowAutoReboot
+        exp_alerts: []
+      # a day on: redrop-held retries; dropped (never actually rebooted) retries;
+        # comes-back-slow and flaps never held gigabit for an hour since rebooting
+      - eval_time: 1650m
+        alertname: AirmaxEthernetSlowAutoReboot
+        exp_alerts:
+          - exp_labels: {severity: info, job: snmp-airmax, ifDescr: eth0, link: sam, instance: dropped, sysName: dropped}
+            exp_annotations:
+              summary: "airMAX sam: auto-rebooting dropped (dropped) to renegotiate its slow ethernet"
+              description: "Ethernet dropped from gigabit and has been slow for 15m; airmax-rebooter makes one reboot attempt. If it comes back slow there is no retry. Check its logs for the outcome."
+          - exp_labels: {severity: info, job: snmp-airmax, ifDescr: eth0, link: dad, instance: redrop-held, sysName: redrop-held}
+            exp_annotations:
+              summary: "airMAX dad: auto-rebooting redrop-held (redrop-held) to renegotiate its slow ethernet"
+              description: "Ethernet dropped from gigabit and has been slow for 15m; airmax-rebooter makes one reboot attempt. If it comes back slow there is no retry. Check its logs for the outcome."
+      - eval_time: 2014m
+        alertname: AirmaxEthernetSlowAutoReboot
+        exp_alerts: []
+      # redrop-fresh held gigabit for 30h then dropped: a new event
+      - eval_time: 2015m
+        alertname: AirmaxEthernetSlowAutoReboot
+        exp_alerts:
+          - exp_labels: {severity: info, job: snmp-airmax, ifDescr: eth0, link: dad, instance: redrop-fresh, sysName: redrop-fresh}
+            exp_annotations:
+              summary: "airMAX dad: auto-rebooting redrop-fresh (redrop-fresh) to renegotiate its slow ethernet"
+              description: "Ethernet dropped from gigabit and has been slow for 15m; airmax-rebooter makes one reboot attempt. If it comes back slow there is no retry. Check its logs for the outcome."
+      - eval_time: 2100m
+        alertname: AirmaxEthernetSlowAutoReboot
+        exp_alerts: []

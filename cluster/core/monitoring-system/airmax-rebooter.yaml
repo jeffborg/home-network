@@ -1,9 +1,9 @@
 ---
 # Reboots an airOS 8 radio when Alertmanager sends AirmaxEthernetSlowAutoReboot
 # (snmp-prometheusrule.yaml): one attempt to make a degraded ethernet link
-# renegotiate. Re-checks uptime >= 12h itself before rebooting, and only ever
-# touches the radios in RADIOS. Reachable only from Alertmanager (see the
-# NetworkPolicy below).
+# renegotiate. Before rebooting it re-checks on the radio that eth0 is still
+# below gigabit and the radio isn't still booting, and only ever touches the
+# radios in RADIOS. Reachable only from Alertmanager (see the NetworkPolicy below).
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -60,7 +60,7 @@ spec:
               PYTHONPATH: /deps
               # The airOS 8 radios; the garage M-series (airOS 6) is out of scope.
               RADIOS: 192.168.10.184,192.168.10.185,192.168.10.186,192.168.10.187
-              MIN_UPTIME: "43200"
+              MIN_UPTIME: "900"
               # "true" logs what it would do without rebooting.
               DRY_RUN: "false"
               # Same airOS account as airos-exporter.
@@ -128,7 +128,7 @@ spec:
 
             # Only radios listed here can ever be rebooted, whatever the alert says.
             RADIOS = set(os.environ["RADIOS"].split(","))
-            MIN_UPTIME = int(os.environ.get("MIN_UPTIME", "43200"))
+            MIN_UPTIME = int(os.environ.get("MIN_UPTIME", "900"))
             DRY_RUN = os.environ.get("DRY_RUN", "false") == "true"
             USER, PASSWORD = os.environ["AIROS_USERNAME"], os.environ["AIROS_PASSWORD"]
 
@@ -146,15 +146,20 @@ spec:
                     radio = AirOS8(ip, USER, PASSWORD, session)
                     await radio.login()
                     # Re-checked here so a repeated or stale notification can't reboot a
-                    # radio that already restarted.
-                    uptime = (await radio.status()).host.uptime
+                    # radio that already restarted or recovered.
+                    status = await radio.status()
+                    uptime = status.host.uptime
+                    speed = next((i.status.speed for i in status.interfaces if i.ifname == "eth0"), None)
                     if uptime < MIN_UPTIME:
-                        log("%s: up %.1fh, under %.0fh; not rebooting" % (ip, uptime / 3600, MIN_UPTIME / 3600))
+                        log("%s: up %.1fh, under %.0fm; not rebooting" % (ip, uptime / 3600, MIN_UPTIME / 60))
+                        return
+                    if speed is None or speed >= 1000:
+                        log("%s: eth0 at %s Mb/s; not rebooting" % (ip, speed))
                         return
                     if DRY_RUN:
-                        log("%s: up %.1fh; DRY_RUN, would reboot" % (ip, uptime / 3600))
+                        log("%s: up %.1fh, eth0 %d Mb/s; DRY_RUN, would reboot" % (ip, uptime / 3600, speed))
                         return
-                    log("%s: up %.1fh; rebooting" % (ip, uptime / 3600))
+                    log("%s: up %.1fh, eth0 %d Mb/s; rebooting" % (ip, uptime / 3600, speed))
                     log("%s: reboot accepted: %s" % (ip, await radio.reboot()))
 
 

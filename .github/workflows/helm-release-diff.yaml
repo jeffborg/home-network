@@ -7,6 +7,8 @@ on:
     paths:
       - "cluster/**"
       - "scripts/check-flux-substitution.sh"
+      - "scripts/test-prometheus-rules.sh"
+      - "tests/prometheus/**"
       - ".github/workflows/helm-release-diff.yaml"
 
 concurrency:
@@ -29,6 +31,18 @@ jobs:
 
       - name: Check for unknown ${VAR}s
         run: scripts/check-flux-substitution.sh
+
+  prometheus-rules:
+    name: Prometheus rule tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install yq
+        uses: mikefarah/yq@v4.54.3
+
+      - name: promtool test rules
+        run: scripts/test-prometheus-rules.sh
 
   helm-release-diff:
     name: Helm Release Diff
