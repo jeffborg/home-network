@@ -41,7 +41,7 @@ spec:
           homekit-patch:
             image:
               repository: koush/scrypted
-              tag: v0.149.0-noble-lite
+              tag: v0.151.0-noble-lite
               pullPolicy: IfNotPresent
             command:
               - sh
@@ -58,7 +58,7 @@ spec:
             nameOverride: scrypted-dad
             image:
               repository: koush/scrypted
-              tag: v0.149.0-noble-lite
+              tag: v0.151.0-noble-lite
               pullPolicy: IfNotPresent
             env:
               TZ: Australia/Sydney
