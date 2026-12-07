@@ -43,3 +43,13 @@ spec:
           annotations:
             summary: 'No backup attempt for {{ $labels.name }} in {{ $value | humanizeDuration }}'
             description: 'Oxidized polls hourly; restart the pod if its worker has hung.'
+        # A run "succeeds" whenever login works, even if every command was refused
+        # (the switch's first backup was 9 lines of `Invalid input`).
+        - alert: OxidizedBackupTooSmall
+          expr: oxidized_device_config_lines < 50 and oxidized_device_status == 2
+          for: 2h
+          labels:
+            severity: warning
+          annotations:
+            summary: 'Config backup of {{ $labels.name }} is only {{ $value }} lines'
+            description: 'Login worked but the commands probably failed; check the latest version in Oxidized.'

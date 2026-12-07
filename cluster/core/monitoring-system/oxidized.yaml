@@ -48,6 +48,8 @@ spec:
                 d = "/home/oxidized/.config/oxidized"
                 File.write("#{d}/config", File.read("/tpl/config").gsub(/@(\w+)@/) { ENV.fetch($1).to_json })
                 File.write("#{d}/router.db", File.read("/tpl/router.db"))
+                Dir.mkdir("#{d}/model") unless Dir.exist?("#{d}/model")
+                File.write("#{d}/model/boss.rb", File.read("/tpl/boss.rb"))
                 File.write("#{d}/nas_id_rsa", ENV.fetch("NAS_SSH_KEY"))
                 File.chmod(0600, "#{d}/nas_id_rsa")
             env:
@@ -241,6 +243,18 @@ spec:
                   ip: 1
                   model: 2
                   group: 3
+          # Local override of the built-in model: the switch's CLI starts at the `>`
+          # prompt, where show commands are refused, so `enable` goes first.
+          boss.rb: |
+            require 'oxidized/model/boss'
+
+            class Boss
+              using Refinements
+
+              cfg :telnet, :ssh, prepend: true do
+                post_login 'enable'
+              end
+            end
           router.db: |
             core-switch:192.168.100.2:boss:switch
             sam-home:192.168.10.184:airos:airos
