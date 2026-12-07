@@ -178,6 +178,10 @@
         href: https://netdisco.${EXTERNAL_DOMAIN}
         description: Switch ports, VLANs, PoE (Authelia)
         icon: mdi-switch
+    - Oxidized:
+        href: https://oxidized.${EXTERNAL_DOMAIN}
+        description: Device config backups (Authelia)
+        icon: mdi-file-cabinet
 - Utilities:
     - PriceBuddy:
         href: https://pricebuddy.${EXTERNAL_DOMAIN}

@@ -1,0 +1,251 @@
+---
+# Oxidized: hourly config backups of the core switch (telnet), the airMAX radios
+# and the NAS, kept as git history on a PVC. Backups hold password hashes and
+# SNMP communities, so they never leave the cluster.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: oxidized
+  namespace: monitoring-system
+spec:
+  interval: 15m
+  chart:
+    spec:
+      # renovate: registryUrl=https://bjw-s-labs.github.io/helm-charts
+      chart: app-template
+      version: 5.3.0
+      sourceRef:
+        kind: HelmRepository
+        name: bjw-s
+        namespace: flux-system
+      interval: 15m
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    defaultPodOptions:
+      annotations:
+        backup.velero.io/backup-volumes: data
+      # The exporter image is amd64-only.
+      nodeSelector:
+        kubernetes.io/arch: amd64
+    controllers:
+      oxidized:
+        strategy: Recreate
+        initContainers:
+          # Oxidized's config has no env expansion: render the logins into it on the PVC.
+          # The image's runit script chowns the directory to the oxidized user on start.
+          render:
+            image: &image
+              repository: oxidized/oxidized
+              tag: 0.38.1
+            command: ["ruby", "-rjson", "-e"]
+            args:
+              - |
+                d = "/home/oxidized/.config/oxidized"
+                File.write("#{d}/config", File.read("/tpl/config").gsub(/@(\w+)@/) { ENV.fetch($1).to_json })
+                File.write("#{d}/router.db", File.read("/tpl/router.db"))
+                File.write("#{d}/nas_id_rsa", ENV.fetch("NAS_SSH_KEY"))
+                File.chmod(0600, "#{d}/nas_id_rsa")
+            env:
+              AIROS_USERNAME:
+                valueFrom:
+                  secretKeyRef: {name: airos-exporter-secret, key: username}
+              AIROS_PASSWORD:
+                valueFrom:
+                  secretKeyRef: {name: airos-exporter-secret, key: password}
+              SWITCH_USERNAME:
+                valueFrom:
+                  secretKeyRef: {name: oxidized-secret, key: switch-username}
+              SWITCH_PASSWORD:
+                valueFrom:
+                  secretKeyRef: {name: oxidized-secret, key: switch-password}
+              NAS_SSH_KEY:
+                valueFrom:
+                  secretKeyRef: {name: oxidized-secret, key: nas-ssh-key}
+        containers:
+          app:
+            image: *image
+            ports:
+              - name: http
+                containerPort: 8888
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 8888
+                  initialDelaySeconds: 30
+                  periodSeconds: 30
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 8888
+                  periodSeconds: 10
+            resources:
+              requests:
+                cpu: 10m
+                memory: 128Mi
+              limits:
+                memory: 384Mi
+          exporter:
+            image:
+              repository: ghcr.io/akquinet/oxidized-exporter
+              tag: v1.1.0
+            env:
+              OXIDIZED_EXPORTER_URL: http://localhost:8888
+            ports:
+              - name: metrics
+                containerPort: 8080
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 8080
+                  periodSeconds: 30
+            resources:
+              requests:
+                cpu: 5m
+                memory: 16Mi
+              limits:
+                memory: 64Mi
+    service:
+      oxidized:
+        controller: oxidized
+        ports:
+          http:
+            port: 8888
+          metrics:
+            port: 8080
+    serviceMonitor:
+      oxidized:
+        service:
+          identifier: oxidized
+        endpoints:
+          - port: metrics
+            interval: 60s
+    route:
+      # LAN-only: internal Gateway, *.${EXTERNAL_DOMAIN} wildcard cert, behind Authelia.
+      internal:
+        hostnames:
+          - oxidized.${EXTERNAL_DOMAIN}
+        parentRefs:
+          - name: internal
+            namespace: network-system
+            sectionName: websecure
+        rules:
+          - matches:
+              - path:
+                  type: PathPrefix
+                  value: /
+            filters:
+              - type: ExtensionRef
+                extensionRef:
+                  group: traefik.io
+                  kind: Middleware
+                  name: authelia-forwardauth
+            backendRefs:
+              - identifier: oxidized
+                port: 8888
+      internal-http-redirect:
+        hostnames:
+          - oxidized.${EXTERNAL_DOMAIN}
+        parentRefs:
+          - name: internal
+            namespace: network-system
+            sectionName: web
+        rules:
+          - filters:
+              - type: RequestRedirect
+                requestRedirect:
+                  scheme: https
+                  statusCode: 301
+    persistence:
+      # Git history of every device config; a few hundred KB.
+      data:
+        retain: true
+        enabled: true
+        storageClass: longhorn
+        accessMode: ReadWriteOnce
+        size: 256Mi
+        advancedMounts:
+          oxidized:
+            render:
+              - path: /home/oxidized/.config/oxidized
+            app:
+              - path: /home/oxidized/.config/oxidized
+      tpl:
+        type: configMap
+        identifier: config
+        advancedMounts:
+          oxidized:
+            render:
+              - path: /tpl
+    configMaps:
+      config:
+        data:
+          config: |
+            ---
+            resolve_dns: false
+            interval: 3600
+            threads: 4
+            timeout: 60
+            retries: 2
+            debug: false
+            extensions:
+              oxidized-web:
+                load: true
+                listen: 0.0.0.0
+                port: 8888
+            groups:
+              # Read-only CLI account; telnet only (SSH and the web UI crash the switch).
+              switch:
+                username: @SWITCH_USERNAME@
+                password: @SWITCH_PASSWORD@
+                input: telnet
+              airos:
+                username: @AIROS_USERNAME@
+                password: @AIROS_PASSWORD@
+                input: ssh
+              nas:
+                username: oxidized
+                input: ssh
+                vars:
+                  ssh_keys: /home/oxidized/.config/oxidized/nas_id_rsa
+                  auth_methods: [publickey]
+            input:
+              ssh:
+                secure: false
+            output:
+              default: git
+              git:
+                user: Oxidized
+                email: oxidized@localhost
+                repo: /home/oxidized/.config/oxidized/configs.git
+                single_repo: true
+            source:
+              default: csv
+              csv:
+                file: /home/oxidized/.config/oxidized/router.db
+                delimiter: !ruby/regexp /:/
+                map:
+                  name: 0
+                  ip: 1
+                  model: 2
+                  group: 3
+          router.db: |
+            core-switch:192.168.100.2:boss:switch
+            sam-home:192.168.10.184:airos:airos
+            sam-remote:192.168.10.185:airos:airos
+            dad-home:192.168.10.186:airos:airos
+            dad-remote:192.168.10.187:airos:airos
+            garage:192.168.58.142:airos:airos
+            nas:192.168.10.4:truenas:nas
