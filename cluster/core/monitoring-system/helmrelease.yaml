@@ -329,7 +329,8 @@ spec:
                 # Matches the critical repeat_interval, so a stale emergency dies first.
                 expire: 1h
                 # Pre-filled silence for this group; GroupLabels keeps it under Pushover's 512-char URL cap.
-                url: '{{ .ExternalURL }}/#/silences/new?filter=%7B{{ range $i, $p := .GroupLabels.SortedPairs }}{{ if $i }}%2C{{ end }}{{ $p.Name }}%3D%22{{ $p.Value | urlquery | reReplaceAll "\\+" "%20" }}%22{{ end }}%7D'
+                # The operator validates with plain text/template, so no Alertmanager-only funcs here.
+                url: '{{ .ExternalURL }}/#/silences/new?filter=%7B{{ range $i, $p := .GroupLabels.SortedPairs }}{{ if $i }}%2C{{ end }}{{ $p.Name }}%3D%22{{ $p.Value | urlquery }}%22{{ end }}%7D'
                 url_title: Silence
           - name: email
             email_configs:
