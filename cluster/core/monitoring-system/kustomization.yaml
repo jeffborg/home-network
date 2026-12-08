@@ -27,6 +27,7 @@ resources:
   - node-hardware-prometheusrule.yaml
   - snmp-prometheusrule.yaml
   - freenas-prometheusrule.yaml
+  - printer-prometheusrule.yaml
   - unifi-prometheusrule.yaml
   - prometheus-storage-prometheusrule.yaml
   - cert-manager-prometheusrule.yaml
@@ -36,6 +37,7 @@ resources:
   - snmp-scrapeconfig-ubiquiti.yaml
   - snmp-scrapeconfig-avaya.yaml
   - snmp-scrapeconfig-freenas.yaml
+  - snmp-scrapeconfig-printer.yaml
   - smartctl-exporter.yaml
   - snmp-exporter.yaml
   - unpoller.yaml
@@ -91,6 +93,9 @@ configMapGenerator:
   - name: grafana-dashboard-freenas
     files:
       - dashboards/freenas.json
+  - name: grafana-dashboard-printer
+    files:
+      - dashboards/printer.json
   - name: grafana-dashboard-longhorn
     files:
       - dashboards/longhorn.json
