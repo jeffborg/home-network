@@ -955,3 +955,137 @@ data:
           help: ' - 1.3.6.1.4.1.50536.1.5.5'
         retries: 3
         timeout: 5s
+      # Brother MFC-9140CDN: Printer-MIB/HOST-RESOURCES status plus Brother's
+      # maintenance blobs (TLV: tag, 01, 04, 4-byte value). Life is % x 100.
+      brother_printer:
+        walk:
+          - 1.3.6.1.2.1.43.10.2.1.4
+          - 1.3.6.1.2.1.43.18.1.1.2
+          - 1.3.6.1.2.1.43.18.1.1.8
+        get:
+          - 1.3.6.1.2.1.1.3.0
+          - 1.3.6.1.2.1.25.3.2.1.5.1
+          - 1.3.6.1.2.1.25.3.5.1.1.1
+          - 1.3.6.1.2.1.25.3.5.1.2.1
+          - 1.3.6.1.4.1.2435.2.3.9.4.2.1.5.5.8.0
+          - 1.3.6.1.4.1.2435.2.3.9.4.2.1.5.5.10.0
+        metrics:
+          - name: sysUpTime
+            oid: 1.3.6.1.2.1.1.3
+            type: gauge
+            help: Hundredths of a second since the network stack started
+          - name: hrDeviceStatus
+            oid: 1.3.6.1.2.1.25.3.2.1.5
+            type: gauge
+            help: 1 unknown, 2 running, 3 warning, 4 testing, 5 down
+            indexes:
+              - labelname: hrDeviceIndex
+                type: gauge
+          - name: hrPrinterStatus
+            oid: 1.3.6.1.2.1.25.3.5.1.1
+            type: gauge
+            help: 1 other, 2 unknown, 3 idle, 4 printing, 5 warmup
+            indexes:
+              - labelname: hrDeviceIndex
+                type: gauge
+          - name: hrPrinterDetectedErrorState
+            oid: 1.3.6.1.2.1.25.3.5.1.2
+            type: Bits
+            help: Error conditions the printer currently detects, one series per bit
+            indexes:
+              - labelname: hrDeviceIndex
+                type: gauge
+            enum_values:
+              0: lowPaper
+              1: noPaper
+              2: lowToner
+              3: noToner
+              4: doorOpen
+              5: jammed
+              6: offline
+              7: serviceRequested
+              8: inputTrayMissing
+              9: outputTrayMissing
+              10: markerSupplyMissing
+              11: outputNearFull
+              12: outputFull
+              13: inputTrayEmpty
+              14: overduePreventMaint
+          - name: prtMarkerLifeCount
+            oid: 1.3.6.1.2.1.43.10.2.1.4
+            type: counter
+            help: Pages printed over the printer's life
+            indexes:
+              - labelname: hrDeviceIndex
+                type: gauge
+              - labelname: prtMarkerIndex
+                type: gauge
+          - name: prtAlertSeverityLevel
+            oid: 1.3.6.1.2.1.43.18.1.1.2
+            type: gauge
+            help: Active printer alert (1 other, 3 critical, 4 warning, 5 warningBinaryChangeEvent)
+            indexes:
+              - labelname: hrDeviceIndex
+                type: gauge
+              - labelname: prtAlertIndex
+                type: gauge
+            lookups:
+              - labels: [hrDeviceIndex, prtAlertIndex]
+                labelname: prtAlertDescription
+                oid: 1.3.6.1.2.1.43.18.1.1.8
+                type: DisplayString
+          - name: brotherRemainingLife
+            oid: 1.3.6.1.4.1.2435.2.3.9.4.2.1.5.5.8
+            type: OctetString
+            help: Remaining life of each consumable, as a fraction
+            scale: 0.0001
+            regex_extracts:
+              TonerBlack:
+                - regex: '0x(?:[0-9A-F]{14})*6F0104([0-9A-F]{8}).*'
+                  value: '0x$${1}p0'
+              TonerCyan:
+                - regex: '0x(?:[0-9A-F]{14})*700104([0-9A-F]{8}).*'
+                  value: '0x$${1}p0'
+              TonerMagenta:
+                - regex: '0x(?:[0-9A-F]{14})*710104([0-9A-F]{8}).*'
+                  value: '0x$${1}p0'
+              TonerYellow:
+                - regex: '0x(?:[0-9A-F]{14})*720104([0-9A-F]{8}).*'
+                  value: '0x$${1}p0'
+              DrumBlack:
+                - regex: '0x(?:[0-9A-F]{14})*800104([0-9A-F]{8}).*'
+                  value: '0x$${1}p0'
+              DrumCyan:
+                - regex: '0x(?:[0-9A-F]{14})*790104([0-9A-F]{8}).*'
+                  value: '0x$${1}p0'
+              DrumMagenta:
+                - regex: '0x(?:[0-9A-F]{14})*7A0104([0-9A-F]{8}).*'
+                  value: '0x$${1}p0'
+              DrumYellow:
+                - regex: '0x(?:[0-9A-F]{14})*7B0104([0-9A-F]{8}).*'
+                  value: '0x$${1}p0'
+              Belt:
+                - regex: '0x(?:[0-9A-F]{14})*690104([0-9A-F]{8}).*'
+                  value: '0x$${1}p0'
+              Fuser:
+                - regex: '0x(?:[0-9A-F]{14})*6A0104([0-9A-F]{8}).*'
+                  value: '0x$${1}p0'
+              PaperFeedKit:
+                - regex: '0x(?:[0-9A-F]{14})*6D0104([0-9A-F]{8}).*'
+                  value: '0x$${1}p0'
+          - name: brotherPages
+            oid: 1.3.6.1.4.1.2435.2.3.9.4.2.1.5.5.10
+            type: OctetString
+            help: Page counters by colour mode
+            regex_extracts:
+              Total:
+                - regex: '0x(?:[0-9A-F]{14})*000104([0-9A-F]{8}).*'
+                  value: '0x$${1}p0'
+              Mono:
+                - regex: '0x(?:[0-9A-F]{14})*010104([0-9A-F]{8}).*'
+                  value: '0x$${1}p0'
+              Color:
+                - regex: '0x(?:[0-9A-F]{14})*020104([0-9A-F]{8}).*'
+                  value: '0x$${1}p0'
+        timeout: 5s
+        retries: 3

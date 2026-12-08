@@ -1,0 +1,36 @@
+---
+# Brother MFC-9140CDN over SNMP. Target-down is SNMPDeviceDown (job=~"snmp-.*").
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: printer-alerts
+  namespace: monitoring-system
+  labels:
+    prometheus: k8s
+    role: alert-rules
+spec:
+  groups:
+    - name: printer.rules
+      rules:
+        # The printer's own alert table: toner low/empty, jams, door open, waste box.
+        - alert: PrinterAlert
+          expr: prtAlertSeverityLevel{job="snmp-printer"} == 3 or prtAlertSeverityLevel{job="snmp-printer"} == 4
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Printer: {{ $labels.prtAlertDescription }}"
+            description: "Severity {{ $value }} (3 critical, 4 warning). Clears when the printer drops the alert."
+        # Toner is left to PrinterAlert, which uses Brother's own thresholds.
+        - alert: PrinterPartNearEndOfLife
+          expr: |
+            label_replace(
+              {__name__=~"brotherRemainingLife(Drum.*|Belt|Fuser|PaperFeedKit)", job="snmp-printer"},
+              "part", "$1", "__name__", "brotherRemainingLife(.*)"
+            ) < 0.1
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Printer {{ $labels.part }} has {{ $value | humanizePercentage }} life left"
+            description: "Order a replacement before the printer stops."
