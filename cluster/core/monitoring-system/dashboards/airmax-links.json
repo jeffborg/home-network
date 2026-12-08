@@ -33,7 +33,7 @@
     {
       "type": "table",
       "title": "Radios",
-      "description": "Eth OK: gigabit on the sam/dad radios, 100M on the garage M-series (its hardware limit).",
+      "description": "Eth OK: gigabit on the sam/dad radios, 100M on the garage M-series (its hardware limit). FW: whether the radio runs Ubiquiti's latest release for its major version.",
       "gridPos": {
         "h": 8,
         "w": 24,
@@ -160,6 +160,18 @@
           "instant": true,
           "range": false,
           "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (instance, link, sysName, version) (((airos_firmware_info and on(major, version) airos_firmware_latest_info) or airos_firmware_info * 0) * on(instance) group_left(sysName) sysName{job=\"snmp-airmax\"})",
+          "legendFormat": "",
+          "refId": "K",
+          "instant": true,
+          "range": false,
+          "format": "table"
         }
       ],
       "transformations": [
@@ -196,7 +208,9 @@
               "Value #G": 9,
               "Value #H": 10,
               "Value #I": 11,
-              "Value #J": 12
+              "Value #J": 12,
+              "version": 13,
+              "Value #K": 14
             },
             "renameByName": {
               "link": "Link",
@@ -211,7 +225,9 @@
               "Value #G": "Capacity rx",
               "Value #H": "Sending",
               "Value #I": "Linked for",
-              "Value #J": "Up for"
+              "Value #J": "Up for",
+              "version": "Firmware",
+              "Value #K": "FW"
             }
           }
         }
@@ -546,6 +562,44 @@
               {
                 "id": "custom.width",
                 "value": 70
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "FW"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "color": "#FF9830",
+                        "text": "UPDATE",
+                        "index": 0
+                      },
+                      "1": {
+                        "color": "#37872D",
+                        "text": "latest",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 80
               }
             ]
           }
