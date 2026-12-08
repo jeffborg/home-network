@@ -119,7 +119,7 @@ spec:
           codeserver:
             image:
               repository: codercom/code-server
-              tag: 4.146.0
+              tag: 4.149.0
               pullPolicy: IfNotPresent
             args:
               - --auth
