@@ -134,6 +134,10 @@ spec:
             per_listener_settings false
             listener 1883
             allow_anonymous true
+            # Keep retained messages (HA discovery, teslamate state) across restarts.
+            persistence true
+            persistence_location /mosquitto/data/
+            autosave_interval 60
     persistence:
       # Keyed `mosquitto-config` to keep the pod's volume name unchanged.
       mosquitto-config:
@@ -142,3 +146,11 @@ spec:
         globalMounts:
           - path: /mosquitto/config/mosquitto.conf
             subPath: mosquitto.conf
+      data:
+        type: persistentVolumeClaim
+        accessMode: ReadWriteOnce
+        storageClass: longhorn
+        size: 128Mi
+        retain: true
+        globalMounts:
+          - path: /mosquitto/data
