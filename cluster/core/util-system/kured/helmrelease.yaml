@@ -50,7 +50,7 @@ spec:
       # kured reads Prometheus, so Alertmanager silences don't apply: alerts that
       # are no reason to hold a reboot are listed here instead (link events, disk
       # heat, backup freshness). Anything not listed still blocks.
-      alertFilterRegexp: ^(Watchdog|InfoInhibitor|KuredRebootRequired|Airmax.*|AvayaSwitch.*|SmartCTLDeviceTemperature.*|Velero.*|LonghornBackup.*)$
+      alertFilterRegexp: ^(Watchdog|InfoInhibitor|KuredRebootRequired|Airmax.*|AvayaSwitch.*|SmartCTLDeviceTemperature.*|Velero.*|LonghornBackup.*|Unifi.*)$
       # These pods sit behind PDBs that allow 0 disruptions (Longhorn instance
       # managers, the CNPG primary), so evicting them blocks forever. They are
       # left in place and restart with the node, as on a k3s hop.
