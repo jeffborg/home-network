@@ -1,0 +1,23 @@
+# AirmaxFirmwareOutdated: fires only for a radio behind the feed's release for its major.
+rule_files: [snmp-rules.yaml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'airos_firmware_info{instance="a",link="sam",major="8",version="v8.7.20"}'
+        values: '1x120'
+      - series: 'airos_firmware_info{instance="b",link="sam",major="8",version="v8.7.25"}'
+        values: '1x120'
+      # No feed entry for major 6: silent rather than firing on missing data.
+      - series: 'airos_firmware_info{instance="c",link="garage",major="6",version="v6.3.1"}'
+        values: '1x120'
+      - series: 'airos_firmware_latest_info{major="8",version="v8.7.25"}'
+        values: '1x120'
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: AirmaxFirmwareOutdated
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: a, link: sam, major: "8", version: v8.7.20}
+            exp_annotations:
+              summary: "airMAX sam: a runs v8.7.20, latest is v8.7.25"
+              description: "A newer airOS release is out. Upgrade from the radio's own UI."
