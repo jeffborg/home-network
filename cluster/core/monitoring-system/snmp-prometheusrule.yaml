@@ -261,8 +261,9 @@ spec:
             description: "CCQ under 60% on the garage bridge to the office AP."
         - alert: AirmaxFirmwareOutdated
           # Only fires while the feed has a release for the radio's major version.
+          # Drop pod so an exporter reschedule doesn't reset `for`.
           expr: |
-            airos_firmware_info
+            max without (pod) (airos_firmware_info)
               unless on(major, version) airos_firmware_latest_info
               and on(major) airos_firmware_latest_info
           for: 1h
