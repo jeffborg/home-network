@@ -32,8 +32,6 @@ spec:
     remediation:
       retries: 3
   values:
-    podLabels:
-      kured.home/reboots: disabled
     configuration:
       blockingPodSelector:
         - kured.home/reboots=disabled
