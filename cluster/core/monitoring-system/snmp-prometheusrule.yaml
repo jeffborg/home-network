@@ -259,3 +259,23 @@ spec:
           annotations:
             summary: "airMAX garage: {{ $labels.sysName }} link quality {{ $value }}%"
             description: "CCQ under 60% on the garage bridge to the office AP."
+        - alert: AirmaxFirmwareOutdated
+          # Only fires while the feed has a release for the radio's major version.
+          expr: |
+            airos_firmware_info
+              unless on(major, version) airos_firmware_latest_info
+              and on(major) airos_firmware_latest_info
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "airMAX {{ $labels.link }}: {{ $labels.instance }} runs {{ $labels.version }}, latest is {{ with printf `airos_firmware_latest_info{major=\"%s\"}` $labels.major | query }}{{ . | first | label \"version\" }}{{ end }}"
+            description: "A newer airOS release is out. Upgrade from the radio's own UI."
+        - alert: AirmaxFirmwareFeedDown
+          expr: airos_firmware_feed_up == 0
+          for: 1d
+          labels:
+            severity: warning
+          annotations:
+            summary: "airos-exporter can't read Ubiquiti's firmware feed"
+            description: "AirmaxFirmwareOutdated is working from the last good fetch, or from nothing since a restart."
