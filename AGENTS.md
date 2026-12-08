@@ -13,7 +13,7 @@ Tools required: `terraform`, `kubectl`, `helm`, `flux` CLI.
 ### Flux CD (Kubernetes GitOps)
 This repository uses Flux CD for GitOps management of Kubernetes resources. All Kubernetes manifests and Helm releases in `cluster/` are reconciled by Flux.
 
-1.  **Syncing Changes:** Push changes to the Git repository. Flux automatically detects and applies them.
+1.  **Syncing Changes:** Push changes to the Git repository. A GitHub webhook triggers Flux within seconds of a merge, so never `flux reconcile` to deploy; just watch it roll out.
 2.  **Flux CLI:** Use `flux` CLI for interaction (e.g., `flux get kustomizations`, `flux reconcile kustomization <name>`).
 3.  **Helm Releases:** Helm charts are managed via `HelmRelease` custom resources in `cluster/apps/` and `cluster/core/`.
 
