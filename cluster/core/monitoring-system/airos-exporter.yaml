@@ -1,6 +1,6 @@
 ---
-# airOS 8 status.cgi -> Prometheus: ethernet cable length and per-pair SNR,
-# which the radios don't publish over SNMP. Polls in the background, so a
+# airOS status.cgi -> Prometheus: ethernet cable length and per-pair SNR,
+# which the radios don't publish over SNMP, plus firmware vs the latest release. Polls in the background, so a
 # Prometheus scrape never logs in to a radio. Talks to the radios through
 # python-airos (the library behind Home Assistant's airOS integration).
 apiVersion: helm.toolkit.fluxcd.io/v2
@@ -57,8 +57,9 @@ spec:
             command: ["python", "/app/exporter.py"]
             env:
               PYTHONPATH: /deps
-              # ip=link; airOS 8 radios only (the garage M-series runs airOS 6).
-              TARGETS: 192.168.10.184=sam,192.168.10.185=sam,192.168.10.186=dad,192.168.10.187=dad
+              # ip=link; V6 lists the airOS 6 radios (the garage M-series).
+              TARGETS: 192.168.10.184=sam,192.168.10.185=sam,192.168.10.186=dad,192.168.10.187=dad,192.168.58.142=garage
+              V6: 192.168.58.142
               POLL: "300"
               AIROS_USERNAME:
                 valueFrom:
@@ -120,12 +121,23 @@ spec:
             import asyncio, http.server, os, threading, time
 
             import aiohttp
+            from airos.airos6 import AirOS6
             from airos.airos8 import AirOS8
             from airos.exceptions import AirOSException
 
             TARGETS = dict(t.split("=") for t in os.environ["TARGETS"].split(","))
+            V6 = set(os.environ.get("V6", "").split(","))
             POLL = int(os.environ.get("POLL", "300"))
             USER, PASSWORD = os.environ["AIROS_USERNAME"], os.environ["AIROS_PASSWORD"]
+
+            # Ubiquiti's release feed, as UISP uses. v8 radios don't report their
+            # family (WA/XC), but each major ships the same version across families.
+            FEED = ("https://fw-update.ui.com/api/firmware-latest"
+                    "?filter=eq~~platform~~airmax&filter=eq~~channel~~release&limit=500")
+            FAMILIES = {"XC", "WA", "2XC", "2WA", "XM", "XW", "TI"}
+            FEED_EVERY = 6 * 3600
+            latest = {}  # major -> version; kept when a fetch fails
+            feed_up, feed_at = 0, 0.0
 
             metrics = ""
             # When the last poll finished; /healthz fails if it goes stale.
@@ -150,19 +162,62 @@ spec:
                 return str(v).replace("\\", "\\\\").replace('"', '\\"')
 
 
+            def vkey(v):
+                # Raises on suffixed builds such as v8.7.4-cs, which are skipped.
+                return tuple(int(x) for x in v.lstrip("v").split("."))
+
+
+            async def fetch_feed():
+                global latest, feed_up, feed_at
+                feed_at = time.monotonic()
+                try:
+                    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=30)) as s:
+                        async with s.get(FEED) as r:
+                            r.raise_for_status()
+                            fw = (await r.json())["_embedded"]["firmware"]
+                    found = {}
+                    for f in fw:
+                        if f["product"] not in FAMILIES:
+                            continue
+                        try:
+                            k = vkey(f["version"])
+                        except ValueError:
+                            continue
+                        if k[0] not in found or k > vkey(found[k[0]]):
+                            found[k[0]] = f["version"]
+                    if not found:
+                        raise ValueError("no airMAX releases in feed")
+                    latest, feed_up = found, 1
+                except Exception as e:
+                    print("feed: %r" % e, flush=True)
+                    feed_up = 0
+
+
             async def poll():
                 global metrics, last_poll
                 # Radios serve their own self-signed certs.
                 session = aiohttp.ClientSession(connector=aiohttp.TCPConnector(ssl=False),
                                                 timeout=aiohttp.ClientTimeout(total=15))
-                radios = {ip: AirOS8(ip, USER, PASSWORD, session) for ip in TARGETS}
+                radios = {ip: (AirOS6 if ip in V6 else AirOS8)(ip, USER, PASSWORD, session)
+                          for ip in TARGETS}
                 while True:
+                    if time.monotonic() - feed_at > FEED_EVERY or not feed_at:
+                        await fetch_feed()
                     out = ["# HELP airos_up Whether the last status.cgi poll succeeded",
                            "# TYPE airos_up gauge",
                            "# HELP airos_eth_cable_length_metres Cable length the PHY measured; 0 = too short to measure",
                            "# TYPE airos_eth_cable_length_metres gauge",
                            "# HELP airos_eth_cable_snr_db Cable SNR per wire pair",
-                           "# TYPE airos_eth_cable_snr_db gauge"]
+                           "# TYPE airos_eth_cable_snr_db gauge",
+                           "# HELP airos_firmware_info Firmware the radio runs",
+                           "# TYPE airos_firmware_info gauge",
+                           "# HELP airos_firmware_latest_info Latest airMAX release per major version",
+                           "# TYPE airos_firmware_latest_info gauge",
+                           "# HELP airos_firmware_feed_up Whether the last firmware feed fetch succeeded",
+                           "# TYPE airos_firmware_feed_up gauge",
+                           "airos_firmware_feed_up %d" % feed_up]
+                    for major, v in sorted(latest.items()):
+                        out.append('airos_firmware_latest_info{major="%d",version="%s"} 1' % (major, esc(v)))
                     for ip, link in TARGETS.items():
                         base = 'instance="%s",link="%s"' % (ip, link)
                         try:
@@ -172,6 +227,9 @@ spec:
                             out.append("airos_up{%s} 0" % base)
                             continue
                         out.append("airos_up{%s} 1" % base)
+                        fw = s.host.fwversion
+                        out.append('airos_firmware_info{%s,major="%s",version="%s"} 1'
+                                   % (base, esc(fw.lstrip("v").split(".")[0]), esc(fw)))
                         for i in s.interfaces:
                             st = i.status
                             if st.snr is None or not st.plugged:
