@@ -492,6 +492,30 @@
           "instant": true,
           "range": false,
           "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (name) (unpoller_device_upgradable)",
+          "legendFormat": "",
+          "refId": "G",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (name) (unpoller_device_upgradable{type=~\"udm|uxg|ugw\"} * 0 + 1) * on() group_left() max(unpoller_controller_update_available)",
+          "legendFormat": "",
+          "refId": "H",
+          "instant": true,
+          "range": false,
+          "format": "table"
         }
       ],
       "transformations": [
@@ -510,7 +534,9 @@
               "Time D": true,
               "Time E": true,
               "Time F": true,
-              "Value #A": true
+              "Value #A": true,
+              "Time G": true,
+              "Time H": true
             },
             "renameByName": {
               "name": "Device",
@@ -521,17 +547,21 @@
               "Value #C": "Clients",
               "Value #D": "Uplink Mb/s",
               "Value #E": "CPU",
-              "Value #F": "Memory"
+              "Value #F": "Memory",
+              "Value #G": "Update",
+              "Value #H": "App update"
             },
             "indexByName": {
               "name": 0,
               "model": 1,
               "version": 2,
-              "Value #B": 3,
-              "Value #C": 4,
-              "Value #D": 5,
-              "Value #E": 6,
-              "Value #F": 7
+              "Value #B": 5,
+              "Value #C": 6,
+              "Value #D": 7,
+              "Value #E": 8,
+              "Value #F": 9,
+              "Value #G": 3,
+              "Value #H": 4
             }
           }
         }
@@ -586,6 +616,82 @@
               {
                 "id": "unit",
                 "value": "percentunit"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Update"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "color": "#37872D",
+                        "text": "current",
+                        "index": 0
+                      },
+                      "1": {
+                        "color": "#E02F44",
+                        "text": "available",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "App update"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "color": "#37872D",
+                        "text": "current",
+                        "index": 0
+                      },
+                      "1": {
+                        "color": "#E02F44",
+                        "text": "available",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 100
               }
             ]
           }

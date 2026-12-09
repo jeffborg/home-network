@@ -1,0 +1,29 @@
+# UnifiFirmwareOutdated / UnifiControllerUpdateAvailable: survive an unpoller pod change.
+rule_files: [unifi-rules.yaml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'unpoller_device_upgradable{name="ap1",type="uap",pod="p1"}'
+        values: '1x40 _x80'
+      - series: 'unpoller_device_upgradable{name="ap1",type="uap",pod="p2"}'
+        values: '_x40 1x80'
+      - series: 'unpoller_device_upgradable{name="ap2",type="uap",pod="p1"}'
+        values: '0x120'
+      - series: 'unpoller_controller_update_available{hostname="gw",pod="p1"}'
+        values: '1x120'
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: UnifiFirmwareOutdated
+        exp_alerts:
+          - exp_labels: {severity: warning, name: ap1, type: uap}
+            exp_annotations:
+              summary: "UniFi ap1: firmware update available"
+              description: "The controller offers a newer firmware for this device. Upgrade from the UniFi UI."
+      - eval_time: 90m
+        alertname: UnifiControllerUpdateAvailable
+        exp_alerts:
+          - exp_labels: {severity: warning, hostname: gw}
+            exp_annotations:
+              summary: "UniFi gw: Network application update available"
+              description: "The console offers a newer UniFi Network release. Upgrade from the console's UI."

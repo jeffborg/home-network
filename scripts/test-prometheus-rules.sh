@@ -7,6 +7,7 @@ image=quay.io/prometheus/prometheus:${PROMETHEUS_VERSION:-v3.16.0}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 yq '.spec' cluster/core/monitoring-system/snmp-prometheusrule.yaml > "$work/snmp-rules.yaml"
+yq '.spec' cluster/core/monitoring-system/unifi-prometheusrule.yaml > "$work/unifi-rules.yaml"
 cp tests/prometheus/*.test.yaml "$work/"
 chmod -R a+rX "$work"  # promtool runs as nobody
 cd "$work"
