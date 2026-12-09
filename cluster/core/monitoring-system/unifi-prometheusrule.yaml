@@ -159,3 +159,20 @@ spec:
           annotations:
             summary: "UniFi: DHCP pool {{ $labels.network }} {{ $value }}% free"
             description: "New clients on this network will soon fail to get an address."
+        - alert: UnifiFirmwareOutdated
+          # The controller's own update check; pod dropped so reschedules don't reset `for`.
+          expr: max without (pod, instance) (unpoller_device_upgradable) == 1
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "UniFi {{ $labels.name }}: firmware update available"
+            description: "The controller offers a newer firmware for this device. Upgrade from the UniFi UI."
+        - alert: UnifiControllerUpdateAvailable
+          expr: max without (pod, instance) (unpoller_controller_update_available) == 1
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "UniFi {{ $labels.hostname }}: Network application update available"
+            description: "The console offers a newer UniFi Network release. Upgrade from the console's UI."
