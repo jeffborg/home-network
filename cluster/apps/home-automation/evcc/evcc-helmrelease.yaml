@@ -100,7 +100,7 @@ spec:
           codeserver:
             image:
               repository: codercom/code-server
-              tag: "4.149.0"
+              tag: "4.149.1"
             args:
               - --auth
               - "none"
