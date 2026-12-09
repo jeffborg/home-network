@@ -56,6 +56,10 @@ spec:
       # Backstop for any other PDB-protected pod.
       drainTimeout: 15m
       forceReboot: true
+      # Stop k3s while the network is still up, so API clients get a reset rather
+      # than hanging, and the apiserver lease expires before the node goes dark.
+      # No-op on agents (no k3s unit); KillMode=process leaves containers running.
+      rebootCommand: /bin/sh -c "/bin/systemctl stop k3s; sleep 30; /bin/systemctl reboot"
     metrics:
       create: true
     service:
