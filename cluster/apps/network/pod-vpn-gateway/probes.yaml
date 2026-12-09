@@ -1,0 +1,33 @@
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: blackbox-vpn-egress
+  namespace: vpn
+spec:
+  jobName: blackbox-vpn-egress
+  interval: 60s
+  module: vpn_egress
+  prober:
+    url: blackbox-vpn.vpn.svc:9115
+  targets:
+    staticConfig:
+      static:
+        - https://1.1.1.1/cdn-cgi/trace
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: blackbox-vpn-dns
+  namespace: vpn
+spec:
+  jobName: blackbox-vpn-dns
+  interval: 60s
+  module: vpn_dns
+  prober:
+    url: blackbox-vpn.vpn.svc:9115
+  targets:
+    staticConfig:
+      # The gateway end of the vxlan, which the webhook writes into routed pods' resolv.conf.
+      static:
+        - 172.16.0.1

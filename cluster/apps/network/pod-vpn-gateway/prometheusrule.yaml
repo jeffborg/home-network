@@ -1,0 +1,47 @@
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: vpn-gateway
+  namespace: vpn
+spec:
+  groups:
+    - name: vpn-gateway
+      rules:
+        # Every pod stays Ready when the tunnel dies, so this is the only signal.
+        - alert: VpnEgressDown
+          expr: probe_success{job="blackbox-vpn-egress"} == 0 unless on (instance) probe_failed_due_to_regex{job="blackbox-vpn-egress"} == 1
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'Nothing in the vpn namespace can reach the internet'
+            description: 'The tunnel is down or stuck reconnecting. Check the openvpn container log in the vpn-gateway pod (network namespace).'
+        - alert: VpnEgressLeaking
+          expr: probe_failed_due_to_regex{job="blackbox-vpn-egress"} == 1
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: 'vpn namespace traffic is reaching the internet without going through the VPN'
+            description: 'The egress trace shows the home country. The fail-closed routing is not working; stop the torrent clients until it is fixed.'
+        - alert: VpnDnsFailing
+          expr: probe_success{job="blackbox-vpn-dns"} == 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'The VPN gateway is not resolving DNS'
+            description: 'Its dnsmasq forwards to CoreDNS, not through the tunnel, so this is independent of VpnEgressDown. Check the gateway dnsmasq log (DNSSEC, #3323).'
+
+    # An expression matching no series looks like good health (#3307).
+    - name: vpn-gateway-meta
+      rules:
+        - alert: VpnProbesMissing
+          expr: absent(probe_success{job="blackbox-vpn-egress"}) or absent(probe_success{job="blackbox-vpn-dns"})
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'VPN probes are producing no results'
+            description: 'Every VPN alert is silently inert. Check the blackbox-vpn Deployment in the vpn namespace; the gateway webhook must be up for it to start.'
