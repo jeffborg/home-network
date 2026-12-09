@@ -57,6 +57,14 @@ metadata:
   namespace: database-system
 spec:
   instances: 3
+  # A control-plane reboot can drop the API for ~60s; the primary's isolation
+  # check would kill a healthy primary after 30s. Tolerate 2 minutes instead.
+  probes:
+    liveness:
+      failureThreshold: 12
+  # Pooler sessions never end on their own, so a smart shutdown always ran the
+  # full 180s default refusing connections. Go straight to fast shutdown.
+  smartShutdownTimeout: 0
   # PostgreSQL 18, not 17. CNPG 1.30.x supports Postgres 14-18 (its own support
   # table), the image is published for linux/amd64 and linux/arm64, and starting
   # a brand-new empty cluster on the newest supported major is free -- whereas
