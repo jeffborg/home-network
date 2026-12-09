@@ -26,7 +26,7 @@ spec:
             runAsNonRoot: true
           containers:
             - name: rclone
-              image: rclone/rclone:1.76.0
+              image: rclone/rclone:1.76.1
               # sync follows barman's retention; B2 keeps removals as hidden versions.
               args:
                 - sync
