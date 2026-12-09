@@ -1,0 +1,52 @@
+---
+# A second blackbox-exporter inside the routed namespace, so its probes leave
+# through the gateway exactly as the torrent clients' traffic does.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: blackbox-vpn
+  namespace: vpn
+spec:
+  interval: 15m
+  chart:
+    spec:
+      # renovate: registryUrl=https://prometheus-community.github.io/helm-charts
+      chart: prometheus-blackbox-exporter
+      version: 12.1.1
+      sourceRef:
+        kind: HelmRepository
+        name: prometheus-community
+        namespace: flux-system
+      interval: 15m
+  values:
+    fullnameOverride: blackbox-vpn
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 64Mi
+    config:
+      modules:
+        # An IP literal, so a tunnel failure isn't masked by a DNS one. The
+        # gateway fails closed, so reaching it at all means the tunnel is up;
+        # the home country in the trace means it isn't.
+        vpn_egress:
+          prober: http
+          timeout: 10s
+          http:
+            preferred_ip_protocol: ip4
+            fail_if_body_matches_regexp:
+              - '(?m)^loc=AU$'
+        # The gateway's dnsmasq (#3323: a DNSSEC default silently broke it).
+        vpn_dns:
+          prober: dns
+          timeout: 5s
+          dns:
+            query_name: one.one.one.one
+            query_type: A
+            transport_protocol: udp
+            preferred_ip_protocol: ip4
+            validate_answer_rrs:
+              fail_if_not_matches_regexp:
+                - '\sIN\s+A\s+1\.[01]\.[01]\.1$'
