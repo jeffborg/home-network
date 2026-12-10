@@ -1,0 +1,29 @@
+---
+# Cluster-wide CSI snapshot-controller (none ran since #3001). Needed for the
+# linstor VolumeSnapshotClass and Velero's CSI data mover.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: snapshot-controller
+  namespace: piraeus-datastore
+spec:
+  interval: 15m
+  chart:
+    spec:
+      # renovate: registryUrl=https://piraeus.io/helm-charts
+      chart: snapshot-controller
+      version: 5.4.1
+      sourceRef:
+        kind: HelmRepository
+        name: piraeus
+        namespace: flux-system
+      interval: 15m
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    # CRDs belong to cluster/crds/external-snapshotter.
+    installCRDs: false

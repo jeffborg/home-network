@@ -1,0 +1,32 @@
+---
+# Piraeus Operator v2: LINSTOR + DRBD, alongside Longhorn (still the default
+# class). The CRDs come from cluster/crds/piraeus at the same version.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: piraeus-operator
+  namespace: piraeus-datastore
+spec:
+  interval: 15m
+  chart:
+    spec:
+      # renovate: datasource=docker depName=ghcr.io/piraeusdatastore/piraeus-operator/piraeus
+      chart: piraeus
+      version: 2.12.1
+      sourceRef:
+        kind: HelmRepository
+        name: piraeus-operator
+        namespace: flux-system
+      interval: 15m
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    installCRDs: false
+    # minAvailable 1 on a single replica allows 0 disruptions, so every kured
+    # drain would sit out its 15m timeout. The operator is stateless.
+    podDisruptionBudget:
+      enabled: false

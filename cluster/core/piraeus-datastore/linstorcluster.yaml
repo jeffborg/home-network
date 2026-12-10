@@ -1,0 +1,8 @@
+---
+# Satellites run on every node; only satellite-storage-pool.yaml nodes get a
+# disk, so the Pis are DRBD diskless clients.
+apiVersion: piraeus.io/v1
+kind: LinstorCluster
+metadata:
+  name: linstorcluster
+spec: {}

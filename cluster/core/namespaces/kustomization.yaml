@@ -14,5 +14,6 @@ resources:
   - longhorn-system.yaml
   - mail.yaml
   - openebs-system.yaml
+  - piraeus-datastore.yaml
   - monitoring-system.yaml
   - auth-system.yaml
