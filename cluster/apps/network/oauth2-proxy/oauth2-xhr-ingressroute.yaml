@@ -52,6 +52,10 @@ spec:
       middlewares:
         - name: oauth2-auth
           namespace: network
+        # the websocket and all asset/XHR traffic take this route, so it must
+        # renew the Sablier session too or the editor idles out mid-use
+        - name: netbootxyz-code-sablier
+          namespace: network
       services:
         - name: netbootxyz-code
           port: 8443

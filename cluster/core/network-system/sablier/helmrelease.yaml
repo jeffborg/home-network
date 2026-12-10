@@ -1,0 +1,109 @@
+---
+# Scale-to-zero for idle web UIs. A Deployment opts in with the label
+# sablierapp.dev/enable; a Traefik plugin Middleware on its route wakes it
+# behind a loading page and Sablier scales it back to 0 once the session expires.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: sablier
+  namespace: network-system
+spec:
+  interval: 15m
+  chart:
+    spec:
+      # renovate: registryUrl=https://bjw-s-labs.github.io/helm-charts
+      chart: app-template
+      version: 5.4.0
+      sourceRef:
+        kind: HelmRepository
+        name: bjw-s
+        namespace: flux-system
+      interval: 15m
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    controllers:
+      sablier:
+        serviceAccount:
+          identifier: sablier
+        containers:
+          app:
+            image:
+              repository: docker.io/sablierapp/sablier
+              tag: 1.22.1
+            args:
+              - start
+              - --provider.name=kubernetes
+              # wait until the Service routes to the pod, not just pod Ready,
+              # so the loading page never hands over to a 503
+              - --provider.kubernetes.readiness=endpoints
+            probes:
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: 10000
+                  periodSeconds: 30
+              readiness: *probe
+            resources:
+              requests:
+                cpu: 5m
+                memory: 32Mi
+              limits:
+                memory: 128Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: [ALL]
+    defaultPodOptions:
+      # app-template defaults this to false; Sablier needs in-cluster credentials
+      automountServiceAccountToken: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+    service:
+      sablier:
+        controller: sablier
+        ports:
+          http:
+            port: 10000
+    serviceAccount:
+      sablier: {}
+    rbac:
+      roles:
+        sablier:
+          type: ClusterRole
+          rules:
+            - apiGroups: ["apps"]
+              resources: ["deployments", "statefulsets"]
+              verbs: ["get", "list", "watch", "patch"]
+            - apiGroups: ["apps"]
+              resources: ["deployments/scale", "statefulsets/scale"]
+              verbs: ["get", "patch", "update"]
+            # Sablier lists CNPG clusters whenever the CRD exists and group discovery
+            # fails without it; read-only, so it can never scale a database
+            - apiGroups: ["postgresql.cnpg.io"]
+              resources: ["clusters"]
+              verbs: ["get", "list", "watch"]
+            # --provider.kubernetes.readiness=endpoints
+            - apiGroups: [""]
+              resources: ["services", "pods"]
+              verbs: ["list"]
+            - apiGroups: ["discovery.k8s.io"]
+              resources: ["endpointslices"]
+              verbs: ["list"]
+      bindings:
+        sablier:
+          type: ClusterRoleBinding
+          roleRef:
+            identifier: sablier
+          subjects:
+            - identifier: sablier

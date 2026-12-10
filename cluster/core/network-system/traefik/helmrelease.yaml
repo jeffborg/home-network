@@ -231,8 +231,12 @@ spec:
     #   enabled: false
 
     experimental:
-      plugins: {}
-        # enabled: true
+      # fetched at startup; if the download fails Traefik still starts and only
+      # routes using the plugin break (abortOnPluginFailure defaults to false)
+      plugins:
+        sablier:
+          moduleName: github.com/sablierapp/sablier-traefik-plugin
+          version: v1.6.0
     affinity:
       podAntiAffinity:
         requiredDuringSchedulingIgnoredDuringExecution:

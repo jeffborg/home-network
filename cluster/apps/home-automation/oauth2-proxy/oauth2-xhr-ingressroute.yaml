@@ -73,6 +73,9 @@ spec:
       middlewares:
         - name: oauth2-auth
           namespace: home-automation
+        # websocket + asset/XHR traffic must renew the Sablier session too
+        - name: esphome-codeserver-sablier
+          namespace: home-automation
       services:
         - name: esphome-codeserver
           port: 12321
@@ -135,6 +138,9 @@ spec:
       match: Host(`config.homeassistant.${BASE_DOMAIN}`) && (Header(`X-Requested-With`, `XMLHttpRequest`) || !HeaderRegexp(`Accept`, `text/html`))
       middlewares:
         - name: oauth2-auth
+          namespace: home-automation
+        # websocket + asset/XHR traffic must renew the Sablier session too
+        - name: home-assistant-codeserver-sablier
           namespace: home-automation
       services:
         - name: home-assistant-codeserver
