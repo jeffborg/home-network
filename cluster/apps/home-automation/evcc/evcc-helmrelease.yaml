@@ -93,10 +93,27 @@ spec:
                 spec:
                   failureThreshold: 30
                   periodSeconds: 5
-          # app-template 5 has no addons mechanism, so 0.2.2's `codeserver` addon
-          # is written out by hand as a sidecar. The args reproduce exactly what
-          # the addon generated, including the `--port 12321` it defaulted to and
-          # the trailing `/config` it appended from `workingDir`.
+      # Own Deployment so Sablier can scale the editor to 0 without touching
+      # evcc; podAffinity keeps it on evcc's node to share the RWO PVC.
+      codeserver:
+        type: deployment
+        strategy: Recreate
+        # Sablier owns the replica count; omitted so Helm never resets it
+        replicas: null
+        labels:
+          sablierapp.dev/enable: "true"
+          sablierapp.dev/group: evcc-codeserver
+        pod:
+          automountServiceAccountToken: false
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - topologyKey: kubernetes.io/hostname
+                  labelSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: evcc
+                      app.kubernetes.io/controller: evcc
+        containers:
           codeserver:
             image:
               repository: codercom/code-server
@@ -113,6 +130,24 @@ spec:
               - "/config"
             securityContext:
               runAsUser: 0
+            probes:
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 12321
+                  periodSeconds: 5
+            resources:
+              requests:
+                cpu: 10m
+                memory: 128Mi
+              limits:
+                memory: 1Gi
+            ports:
+              - name: codeserver
+                containerPort: 12321
+                protocol: TCP
     service:
       # keyed `evcc` so the Service keeps its plain name under the flag
       evcc:
@@ -125,7 +160,7 @@ spec:
             primary: true
       # keyed `codeserver` so this renders `evcc-codeserver`, as the addon did
       codeserver:
-        controller: evcc
+        controller: codeserver
         ports:
           codeserver:
             port: 12321
@@ -181,7 +216,7 @@ spec:
         enabled: true
         annotations:
           cert-manager.io/cluster-issuer: ca-issuer
-          traefik.ingress.kubernetes.io/router.middlewares: network-system-https-redirectscheme@kubernetescrd,home-automation-oauth2-signin@kubernetescrd,home-automation-oauth2-auth@kubernetescrd
+          traefik.ingress.kubernetes.io/router.middlewares: network-system-https-redirectscheme@kubernetescrd,home-automation-oauth2-signin@kubernetescrd,home-automation-oauth2-auth@kubernetescrd,home-automation-evcc-codeserver-sablier@kubernetescrd
         tls:
           - hosts:
             - config.evcc.${BASE_DOMAIN}
