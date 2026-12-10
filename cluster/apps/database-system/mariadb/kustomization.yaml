@@ -1,0 +1,12 @@
+---
+# Consumers: add a db-<app>.yaml holding that app's Database, User and Grant,
+# plus a mariadb-user-<app> password Secret. The app keeps a SOPS copy of the
+# password in its own namespace (Secrets don't cross namespaces).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - secret-root.sops.yaml
+  - mariadb.yaml
+  - backup.yaml
+  - middleware-authelia.yaml
+  - phpmyadmin.yaml

@@ -1,0 +1,33 @@
+---
+# Nightly logical dump of every database to the NAS MinIO, beside the Postgres
+# backups (same credential, own prefix).
+apiVersion: k8s.mariadb.com/v1alpha1
+kind: Backup
+metadata:
+  name: mariadb-daily
+  namespace: database-system
+spec:
+  mariaDbRef:
+    name: mariadb
+  schedule:
+    cron: "15 3 * * *"
+  timeZone: Australia/Sydney
+  maxRetention: 720h
+  compression: gzip
+  storage:
+    s3:
+      bucket: postgres
+      prefix: mariadb
+      endpoint: nas:9000
+      region: us-east-1
+      accessKeyIdSecretKeyRef:
+        name: postgres-backup-s3
+        key: ACCESS_KEY_ID
+      secretAccessKeySecretKeyRef:
+        name: postgres-backup-s3
+        key: ACCESS_SECRET_KEY
+      tls:
+        enabled: true
+        caSecretKeyRef:
+          name: nas-ca
+          key: ca.crt

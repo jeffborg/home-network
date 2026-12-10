@@ -19,6 +19,8 @@ spec:
     # VolumeSnapshotClass in piraeus-datastore.
     - name: piraeus-crds
     - name: external-snapshotter-crds
+    # The operator's webhook and the MariaDB CRs in apps.
+    - name: mariadb-operator-crds
     - name: flux-system
     - name: config
   interval: 10m0s

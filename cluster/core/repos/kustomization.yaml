@@ -19,3 +19,4 @@ resources:
   - angelnu.yaml
   - rke2-charts.yaml
   - piraeus.yaml
+  - mariadb-operator.yaml

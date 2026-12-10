@@ -11,3 +11,4 @@ resources:
   - gateway-api
   - external-snapshotter
   - piraeus
+  - mariadb-operator
