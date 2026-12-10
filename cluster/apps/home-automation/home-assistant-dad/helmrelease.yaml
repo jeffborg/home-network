@@ -159,8 +159,10 @@ spec:
               requiredDuringSchedulingIgnoredDuringExecution:
                 - topologyKey: kubernetes.io/hostname
                   labelSelector:
+                    # `instance`, not `name`: nameOverride makes the name label
+                    # `home-assistant`, shared with the main HA release
                     matchLabels:
-                      app.kubernetes.io/name: home-assistant-dad
+                      app.kubernetes.io/instance: home-assistant-dad
                       app.kubernetes.io/controller: home-assistant-dad
         containers:
           codeserver:
