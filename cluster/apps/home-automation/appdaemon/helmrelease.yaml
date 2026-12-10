@@ -111,11 +111,27 @@ spec:
                   failureThreshold: 30
                   periodSeconds: 5
                   timeoutSeconds: 1
-          # Was `addons.codeserver` on the old chart, which rendered a sidecar in
-          # this same Deployment. app-template has no addon concept, so it is
-          # written out as an ordinary second container -- same image, same args
-          # (including the `--port`/workingDir pair the addon template appended),
-          # same root securityContext, and still no probes.
+      # Own Deployment so Sablier can scale the editor to 0 without touching
+      # appdaemon; podAffinity keeps it on appdaemon's node to share the RWO PVC.
+      codeserver:
+        type: deployment
+        strategy: Recreate
+        # Sablier owns the replica count; omitted so Helm never resets it
+        replicas: null
+        labels:
+          sablierapp.dev/enable: "true"
+          sablierapp.dev/group: appdaemon-codeserver
+        pod:
+          automountServiceAccountToken: false
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - topologyKey: kubernetes.io/hostname
+                  labelSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: appdaemon
+                      app.kubernetes.io/controller: appdaemon
+        containers:
           codeserver:
             image:
               repository: codercom/code-server
@@ -137,6 +153,20 @@ spec:
                 protocol: TCP
             securityContext:
               runAsUser: 0
+            probes:
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 12321
+                  periodSeconds: 5
+            resources:
+              requests:
+                cpu: 10m
+                memory: 128Mi
+              limits:
+                memory: 1Gi
     service:
       # Keyed `appdaemon` so this Service stays named plainly `appdaemon`.
       appdaemon:
@@ -148,7 +178,7 @@ spec:
             targetPort: http
             primary: true
       codeserver:
-        controller: appdaemon
+        controller: codeserver
         ports:
           codeserver:
             port: 12321
@@ -196,7 +226,7 @@ spec:
         className: traefik
         annotations:
           cert-manager.io/cluster-issuer: ca-issuer
-          traefik.ingress.kubernetes.io/router.middlewares: network-system-https-redirectscheme@kubernetescrd,home-automation-oauth2-signin@kubernetescrd,home-automation-oauth2-auth@kubernetescrd
+          traefik.ingress.kubernetes.io/router.middlewares: network-system-https-redirectscheme@kubernetescrd,home-automation-oauth2-signin@kubernetescrd,home-automation-oauth2-auth@kubernetescrd,home-automation-appdaemon-codeserver-sablier@kubernetescrd
         tls:
           - hosts:
             - config.appdaemon.${BASE_DOMAIN}
@@ -219,12 +249,13 @@ spec:
         accessMode: ReadWriteOnce
         # Keeps the claim if the chart ever stops rendering it.
         retain: true
-        # advancedMounts, not globalMounts: the two containers mount the same
-        # claim at different paths, exactly as today -- AppDaemon reads its apps
-        # from /conf, code-server edits them at /config.
+        # advancedMounts, not globalMounts: the two controllers mount the same
+        # claim at different paths -- AppDaemon reads its apps from /conf,
+        # code-server edits them at /config.
         advancedMounts:
           appdaemon:
             app:
               - path: /conf
+          codeserver:
             codeserver:
               - path: /config
