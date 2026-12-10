@@ -167,7 +167,7 @@ spec:
           nginx:
             image:
               repository: nginx
-              tag: 1.31.10-alpine
+              tag: 1.31.11-alpine
               pullPolicy: IfNotPresent
             ports:
               - name: nginx
@@ -246,7 +246,7 @@ spec:
           codeserver:
             image:
               repository: codercom/code-server
-              tag: 4.149.1
+              tag: 4.150.0
               pullPolicy: IfNotPresent
             args:
               - --auth
