@@ -1,0 +1,38 @@
+---
+# Piraeus Operator CRDs, plus the monitoring extras that
+# cluster/core/piraeus-datastore/monitoring.yaml builds from the same artifact.
+# Keep the tag on the operator chart version in cluster/core/piraeus-datastore.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: piraeus-operator-source
+  namespace: flux-system
+spec:
+  interval: 24h
+  # renovate: datasource=github-releases
+  url: https://github.com/piraeusdatastore/piraeus-operator.git
+  ref:
+    tag: v2.12.1
+  ignore: |
+    /*
+    !/config/crd/bases/
+    !/config/extras/monitoring/
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: piraeus-crds
+  namespace: flux-system
+spec:
+  interval: 15m
+  # Pruning these would delete the LinstorCluster and every satellite.
+  prune: false
+  wait: true
+  timeout: 5m
+  path: ./config/crd/bases
+  sourceRef:
+    kind: GitRepository
+    name: piraeus-operator-source
+  commonMetadata:
+    annotations:
+      kustomize.toolkit.fluxcd.io/prune: disabled
