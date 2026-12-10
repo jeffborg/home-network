@@ -84,7 +84,7 @@ spec:
                     topologyKey: kubernetes.io/hostname
                     labelSelector:
                       matchLabels:
-                        app.kubernetes.io/name: home-assistant
+                        app.kubernetes.io/instance: home-assistant
                         app.kubernetes.io/controller: codeserver
           annotations:
             # Names the pod volume, which is why the persistence key below has
@@ -237,8 +237,10 @@ spec:
               requiredDuringSchedulingIgnoredDuringExecution:
                 - topologyKey: kubernetes.io/hostname
                   labelSelector:
+                    # `instance`, not `name`: home-assistant-dad shares the
+                    # `home-assistant` name label via its nameOverride
                     matchLabels:
-                      app.kubernetes.io/name: home-assistant
+                      app.kubernetes.io/instance: home-assistant
                       app.kubernetes.io/controller: home-assistant
         containers:
           codeserver:
