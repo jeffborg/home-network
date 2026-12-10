@@ -11,3 +11,4 @@ resources:
   - satellite-rpi-kbuild.yaml
   - storageclasses.yaml
   - volumesnapshotclass.yaml
+  - monitoring.yaml

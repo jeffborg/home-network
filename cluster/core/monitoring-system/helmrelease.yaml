@@ -264,7 +264,7 @@ spec:
             # Gate-only alerts read by kured; never notify.
             - receiver: blackhole
               matchers:
-                - alertname = "LonghornVolumesNotHealthy"
+                - alertname =~ "LonghornVolumesNotHealthy|DrbdResourcesNotHealthy|PiraeusExportersNotHealthy"
             # Auto-remediation webhook; continues so Slack still records it.
             - receiver: airmax-reboot
               matchers:

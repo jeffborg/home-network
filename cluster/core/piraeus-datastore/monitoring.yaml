@@ -1,0 +1,20 @@
+---
+# Upstream monitoring extras (ServiceMonitor/PodMonitors, PrometheusRule,
+# Grafana dashboard) from the cached source in cluster/crds/piraeus. Prometheus
+# selects monitors/rules in every namespace and the Grafana sidecar loads the
+# grafana_dashboard=1 ConfigMap, so nothing needs relabelling. No postBuild
+# substitution: the dashboard and rules contain literal ${...}/{{ }}.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: piraeus-monitoring
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: prometheus-operator-crds
+  interval: 1h
+  path: ./config/extras/monitoring
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: piraeus-operator-source

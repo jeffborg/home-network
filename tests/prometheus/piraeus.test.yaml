@@ -1,0 +1,153 @@
+# Kured gates and thin-pool capacity in piraeus-prometheusrule.yaml.
+rule_files: [piraeus-rules.yaml]
+evaluation_interval: 1m
+tests:
+  # Healthy: diskless client, everything connected and UpToDate, all targets up.
+  - interval: 1m
+    input_series:
+      - series: 'drbd_device_state{name="pvc-a",volume="0",minor="1000",node="node1",drbd_device_state="UpToDate"}'
+        values: '1x30'
+      - series: 'drbd_device_state{name="pvc-a",volume="0",minor="1000",node="pi1",drbd_device_state="Diskless"}'
+        values: '1x30'
+      - series: 'drbd_device_state{name="pvc-a",volume="0",minor="1000",node="node1",drbd_device_state="Inconsistent"}'
+        values: '0x30'
+      - series: 'drbd_connection_state{name="pvc-a",conn_name="node2",peer_node_id="1",node="node1",drbd_connection_state="Connected"}'
+        values: '1x30'
+      - series: 'drbd_connection_state{name="pvc-a",conn_name="node2",peer_node_id="1",node="node1",drbd_connection_state="Connecting"}'
+        values: '0x30'
+      - series: 'drbd_peerdevice_outofsync_bytes{name="pvc-a",conn_name="node2",peer_node_id="1",volume="0",node="node1"}'
+        values: '0x30'
+      - series: 'drbd_device_quorum{name="pvc-a",volume="0",minor="1000",node="node1"}'
+        values: '1x30'
+      - series: 'drbd_device_unintentionaldiskless{name="pvc-a",volume="0",minor="1000",node="pi1"}'
+        values: '0x30'
+      - series: 'up{job="piraeus-datastore/linstor-satellite",node="node1"}'
+        values: '1x30'
+      - series: 'up{job="piraeus-datastore/linstor-satellite",node="pi1"}'
+        values: '1x30'
+      - series: 'up{job="linstor-controller"}'
+        values: '1x30'
+      - series: 'kube_node_info{node="node1"}'
+        values: '1x30'
+      - series: 'kube_node_info{node="pi1"}'
+        values: '1x30'
+    alert_rule_test:
+      - {eval_time: 20m, alertname: DrbdResourcesNotHealthy, exp_alerts: []}
+      - {eval_time: 20m, alertname: PiraeusExportersNotHealthy, exp_alerts: []}
+      - {eval_time: 20m, alertname: PiraeusExporterDown, exp_alerts: []}
+
+  # Resync after a reboot: out-of-sync bytes, peer reconnecting, local Inconsistent.
+  - interval: 1m
+    input_series:
+      - series: 'drbd_peerdevice_outofsync_bytes{name="pvc-a",conn_name="node2",peer_node_id="1",volume="0",node="node1"}'
+        values: '0 4096x5 0x5'
+      - series: 'drbd_connection_state{name="pvc-a",conn_name="node1",peer_node_id="0",node="node2",drbd_connection_state="Connecting"}'
+        values: '0 1x2 0x8'
+      - series: 'drbd_device_state{name="pvc-a",volume="0",minor="1000",node="node2",drbd_device_state="Inconsistent"}'
+        values: '0 1x5 0x5'
+      - series: 'drbd_device_quorum{name="pvc-a",volume="0",minor="1000",node="node2"}'
+        values: '1x11'
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: DrbdResourcesNotHealthy
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: DrbdResourcesNotHealthy
+        exp_alerts:
+          - exp_labels: {severity: info}
+            exp_annotations:
+              summary: '3 DRBD device(s)/connection(s) out of sync, disconnected or without quorum'
+              description: 'Blocks kured reboots until DRBD has resynced. The upstream drbd* alerts are the ones that notify.'
+      - eval_time: 10m
+        alertname: DrbdResourcesNotHealthy
+        exp_alerts: []
+
+  # Lost quorum alone is enough.
+  - interval: 1m
+    input_series:
+      - series: 'drbd_device_quorum{name="pvc-a",volume="0",minor="1000",node="node3"}'
+        values: '0x5'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: DrbdResourcesNotHealthy
+        exp_alerts:
+          - exp_labels: {severity: info}
+            exp_annotations:
+              summary: '1 DRBD device(s)/connection(s) out of sync, disconnected or without quorum'
+              description: 'Blocks kured reboots until DRBD has resynced. The upstream drbd* alerts are the ones that notify.'
+
+  # A satellite target that disappears (not up==0) still gates kured at once
+  # and notifies after 15m.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="piraeus-datastore/linstor-satellite",node="node1"}'
+        values: '1x30'
+      - series: 'up{job="piraeus-datastore/linstor-satellite",node="pi1"}'
+        values: '1 _x29'
+      - series: 'up{job="linstor-controller"}'
+        values: '1x30'
+      - series: 'kube_node_info{node="node1"}'
+        values: '1x30'
+      - series: 'kube_node_info{node="pi1"}'
+        values: '1x30'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: PiraeusExportersNotHealthy
+        exp_alerts:
+          - exp_labels: {severity: info}
+            exp_annotations:
+              summary: 'A LINSTOR controller or drbd-reactor scrape target is down or missing'
+              description: 'Blocks kured reboots, since DRBD health cannot be seen. PiraeusExporterDown notifies if it persists.'
+      - eval_time: 10m
+        alertname: PiraeusExporterDown
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: PiraeusExporterDown
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: 'A LINSTOR controller or drbd-reactor scrape target has been down or missing for 15m'
+              description: 'DrbdResourcesNotHealthy cannot see that node, and kured stays blocked. Check the linstor-satellite.<node> and linstor-controller pods in piraeus-datastore.'
+
+  # Controller target gone entirely.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="piraeus-datastore/linstor-satellite",node="node1"}'
+        values: '1x5'
+      - series: 'kube_node_info{node="node1"}'
+        values: '1x5'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: PiraeusExportersNotHealthy
+        exp_alerts:
+          - exp_labels: {severity: info}
+            exp_annotations:
+              summary: 'A LINSTOR controller or drbd-reactor scrape target is down or missing'
+              description: 'Blocks kured reboots, since DRBD health cannot be seen. PiraeusExporterDown notifies if it persists.'
+
+  # Thin pool: 85% used fires after 30m; the diskless pool (total 0) never does.
+  - interval: 1m
+    input_series:
+      - series: 'linstor_storage_pool_capacity_total_bytes{storage_pool="lvm-thin",node="node2",driver="LVM_THIN",backing_pool="vgdata/linstor_thin"}'
+        values: '100x40'
+      - series: 'linstor_storage_pool_capacity_free_bytes{storage_pool="lvm-thin",node="node2",driver="LVM_THIN",backing_pool="vgdata/linstor_thin"}'
+        values: '15x40'
+      - series: 'linstor_storage_pool_capacity_total_bytes{storage_pool="lvm-thin",node="node1",driver="LVM_THIN",backing_pool="vgdata/linstor_thin"}'
+        values: '100x40'
+      - series: 'linstor_storage_pool_capacity_free_bytes{storage_pool="lvm-thin",node="node1",driver="LVM_THIN",backing_pool="vgdata/linstor_thin"}'
+        values: '50x40'
+      - series: 'linstor_storage_pool_capacity_total_bytes{storage_pool="DfltDisklessStorPool",node="pi1",driver="DISKLESS",backing_pool=""}'
+        values: '0x40'
+      - series: 'linstor_storage_pool_capacity_free_bytes{storage_pool="DfltDisklessStorPool",node="pi1",driver="DISKLESS",backing_pool=""}'
+        values: '0x40'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: LinstorThinPoolUsageHigh
+        exp_alerts: []
+      - eval_time: 35m
+        alertname: LinstorThinPoolUsageHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, storage_pool: lvm-thin, node: node2, driver: LVM_THIN, backing_pool: vgdata/linstor_thin}
+            exp_annotations:
+              summary: 'LINSTOR pool lvm-thin on node2 is 85% used'
+              description: 'Thin pool vgdata/linstor_thin overcommits; a full pool fails writes on every volume in it. Grow it with lvextend.'
