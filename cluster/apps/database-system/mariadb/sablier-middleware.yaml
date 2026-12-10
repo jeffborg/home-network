@@ -1,0 +1,17 @@
+---
+# Wakes phpMyAdmin on access and lets Sablier scale it to 0 when idle.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: phpmyadmin-sablier
+  namespace: database-system
+spec:
+  plugin:
+    sablier:
+      sablierUrl: http://sablier.network-system.svc.cluster.local:10000
+      group: phpmyadmin
+      sessionDuration: 30m
+      dynamic:
+        displayName: phpMyAdmin
+        theme: ghost
+        refreshFrequency: 3s

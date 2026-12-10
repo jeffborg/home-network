@@ -1,0 +1,99 @@
+---
+# Shared MariaDB (database-system/mariadb). mysql_* comes from the operator's
+# mysqld-exporter; backup freshness from kube-state-metrics (Jobs, CronJobs and
+# the csi_volumesnapshot custom-resource metric).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: mariadb
+  namespace: monitoring-system
+spec:
+  groups:
+    - name: mariadb-instance
+      rules:
+        - alert: MariaDBDown
+          expr: max(mysql_up) == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: 'The shared MariaDB is down'
+            description: 'The exporter cannot reach MariaDB, so every consumer (MythTV first) is down. Check `kubectl -n database-system get mariadb,pods`.'
+
+        - alert: MariaDBConnectionsNearLimit
+          expr: max(mysql_global_status_threads_connected / mysql_global_variables_max_connections) > 0.8
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'MariaDB is at {{ $value | humanizePercentage }} of max_connections'
+            description: 'New connections will be refused at 100%. Find the app holding them in phpMyAdmin (Status > Processes).'
+
+        # Usually a consumer's two SOPS password copies drifting apart.
+        - alert: MariaDBFailedConnections
+          expr: increase(mysql_global_status_aborted_connects[15m]) > 20
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'MariaDB is rejecting connection attempts'
+            description: '{{ $value | humanize }} aborted connects in 15m. Check the User password Secret in database-system matches the app copy.'
+
+    - name: mariadb-backups
+      rules:
+        - alert: MariaDBSnapshotStale
+          expr: time() - max(csi_volumesnapshot_creation_timestamp{namespace="database-system", physicalbackup="mariadb-snapshot", ready="true"}) > 3 * 3600
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'No MariaDB snapshot in over 3 hours'
+            description: 'Hourly linstor snapshots have stopped. Check `kubectl -n database-system get physicalbackup mariadb-snapshot` and `get volumesnapshots`.'
+
+        - alert: MariaDBPhysicalBackupStale
+          expr: time() - max(kube_job_status_completion_time{namespace="database-system", job_name=~"mariadb-physical-.+"}) > 36 * 3600
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: 'No successful MariaDB physical backup in over 36 hours'
+            description: 'The nightly mariadb-backup to MinIO is failing. Check the latest mariadb-physical Job logs.'
+
+        - alert: MariaDBLogicalBackupStale
+          expr: time() - max(kube_cronjob_status_last_successful_time{namespace="database-system", cronjob="mariadb-daily"}) > 36 * 3600
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'No successful MariaDB logical dump in over 36 hours'
+            description: 'The nightly mariadb-dump to MinIO is failing. Check the latest mariadb-daily Job logs.'
+
+        # The stale rules can't fire with no series at all; these catch "never".
+        - alert: MariaDBNeverSnapshotted
+          expr: absent(csi_volumesnapshot_creation_timestamp{namespace="database-system", physicalbackup="mariadb-snapshot", ready="true"})
+          for: 3h
+          labels:
+            severity: warning
+          annotations:
+            summary: 'MariaDB has no ready snapshot'
+            description: 'Either snapshots have never succeeded or the csi_volumesnapshot metric is missing from kube-state-metrics.'
+
+        - alert: MariaDBNeverPhysicallyBackedUp
+          expr: absent(kube_job_status_completion_time{namespace="database-system", job_name=~"mariadb-physical-.+"})
+          for: 26h
+          labels:
+            severity: critical
+          annotations:
+            summary: 'MariaDB has no successful physical backup'
+            description: 'No completed mariadb-physical Job exists, so there is no off-node whole-instance restore point.'
+
+    - name: mariadb-meta
+      rules:
+        - alert: MariaDBMetricsMissing
+          expr: absent(mysql_up)
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'No MariaDB exporter metrics are being scraped'
+            description: 'Every MariaDB instance alert is blind while this fires. Check the mariadb-metrics Deployment and ServiceMonitor in database-system.'

@@ -1,6 +1,9 @@
 ---
-# Nightly logical dump of every database to the NAS MinIO, beside the Postgres
-# backups (same credential, own prefix).
+# Three layers, all on the NAS MinIO beside the Postgres backups (same
+# credential, own prefixes) except the snapshots, which stay on the thin pools:
+#   hourly    linstor VolumeSnapshot, 48h   fast local rollback, RPO 1h
+#   nightly   mariadb-backup (physical)     whole-instance restore
+#   nightly   mariadb-dump (logical)        per-database, portable across versions
 apiVersion: k8s.mariadb.com/v1alpha1
 kind: Backup
 metadata:
@@ -17,7 +20,55 @@ spec:
   storage:
     s3:
       bucket: postgres
-      prefix: mariadb
+      prefix: mariadb/logical
+      endpoint: nas:9000
+      region: us-east-1
+      accessKeyIdSecretKeyRef:
+        name: postgres-backup-s3
+        key: ACCESS_KEY_ID
+      secretAccessKeySecretKeyRef:
+        name: postgres-backup-s3
+        key: ACCESS_SECRET_KEY
+      tls:
+        enabled: true
+        caSecretKeyRef:
+          name: nas-ca
+          key: ca.crt
+---
+apiVersion: k8s.mariadb.com/v1alpha1
+kind: PhysicalBackup
+metadata:
+  name: mariadb-snapshot
+  namespace: database-system
+spec:
+  mariaDbRef:
+    name: mariadb
+  schedule:
+    cron: "0 * * * *"
+    immediate: true
+  maxRetention: 48h
+  storage:
+    volumeSnapshot:
+      volumeSnapshotClassName: linstor
+---
+apiVersion: k8s.mariadb.com/v1alpha1
+kind: PhysicalBackup
+metadata:
+  name: mariadb-physical
+  namespace: database-system
+spec:
+  mariaDbRef:
+    name: mariadb
+  # UTC (no timeZone field on PhysicalBackup): 02:45 Sydney in summer.
+  schedule:
+    cron: "45 15 * * *"
+    immediate: true
+  maxRetention: 720h
+  compression: gzip
+  storage:
+    s3:
+      bucket: postgres
+      prefix: mariadb/physical
       endpoint: nas:9000
       region: us-east-1
       accessKeyIdSecretKeyRef:

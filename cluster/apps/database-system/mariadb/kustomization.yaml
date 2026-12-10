@@ -11,4 +11,5 @@ resources:
   - mariadb.yaml
   - backup.yaml
   - middleware-authelia.yaml
+  - sablier-middleware.yaml
   - phpmyadmin.yaml

@@ -30,6 +30,11 @@ spec:
         node-class: faster
     controllers:
       phpmyadmin:
+        # Sablier owns the replica count; omitted so Helm never resets it.
+        replicas: null
+        labels:
+          sablierapp.dev/enable: "true"
+          sablierapp.dev/group: phpmyadmin
         containers:
           phpmyadmin:
             image:
@@ -80,6 +85,12 @@ spec:
                   group: traefik.io
                   kind: Middleware
                   name: authelia-forwardauth
+              # After Authelia, so only signed-in users wake it.
+              - type: ExtensionRef
+                extensionRef:
+                  group: traefik.io
+                  kind: Middleware
+                  name: phpmyadmin-sablier
             backendRefs:
               - identifier: phpmyadmin
                 port: 80
