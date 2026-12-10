@@ -9,3 +9,5 @@ resources:
   - node-feature-discovery
   - kube-prometheus-stack
   - gateway-api
+  - external-snapshotter
+  - piraeus
