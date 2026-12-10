@@ -63,6 +63,29 @@ spec:
         type: deployment
         strategy: Recreate
         pod:
+          # Replaces defaultPodOptions.affinity rather than merging, so the
+          # node-class preference is repeated. The podAffinity: if HA restarts
+          # while its editor is awake, land beside it rather than wait on a
+          # multi-attach of the RWO claim until the session ends.
+          affinity:
+            nodeAffinity:
+              preferredDuringSchedulingIgnoredDuringExecution:
+                - weight: 100
+                  preference:
+                    matchExpressions:
+                      - key: node-class
+                        operator: In
+                        values:
+                          - faster
+            podAffinity:
+              preferredDuringSchedulingIgnoredDuringExecution:
+                - weight: 100
+                  podAffinityTerm:
+                    topologyKey: kubernetes.io/hostname
+                    labelSelector:
+                      matchLabels:
+                        app.kubernetes.io/instance: home-assistant
+                        app.kubernetes.io/controller: codeserver
           annotations:
             # Names the pod volume, which is why the persistence key below has
             # to stay `config2`.
@@ -137,35 +160,6 @@ spec:
                   ## This means it has a maximum of 20*60=1200 seconds to start up before it fails
                   periodSeconds: 20
                   failureThreshold: 60
-          # Was `addons.codeserver` on the old chart, which rendered a sidecar in
-          # this same Deployment. app-template has no addon concept, so it is
-          # written out as an ordinary container -- same image, same args
-          # (including the `--port`/workingDir pair the addon template appended),
-          # same root securityContext, and still no probes.
-          #
-          # `addons.netshoot.enabled: false` is simply dropped; it rendered
-          # nothing.
-          codeserver:
-            image:
-              repository: codercom/code-server
-              tag: 4.149.1
-              pullPolicy: IfNotPresent
-            args:
-              - --auth
-              - "none"
-              - --user-data-dir
-              - "/config/.vscode"
-              - --extensions-dir
-              - "/config/.vscode"
-              - --port
-              - "12321"
-              - "/config"
-            ports:
-              - name: codeserver
-                containerPort: 12321
-                protocol: TCP
-            securityContext:
-              runAsUser: 0
           # Both of the following were `additionalContainers` on the old chart.
           # They become ordinary containers here; their volumeMounts move into
           # `persistence.*.advancedMounts` below, since app-template owns the
@@ -173,7 +167,7 @@ spec:
           nginx:
             image:
               repository: nginx
-              tag: 1.31.10-alpine
+              tag: 1.31.11-alpine
               pullPolicy: IfNotPresent
             ports:
               - name: nginx
@@ -226,6 +220,64 @@ spec:
               requests:
                 cpu: 10m
                 memory: 32Mi
+      # Own Deployment so Sablier can scale the editor to 0 without touching
+      # home-assistant; podAffinity keeps it on home-assistant's node to share the RWO PVC.
+      codeserver:
+        type: deployment
+        strategy: Recreate
+        # Sablier owns the replica count; omitted so Helm never resets it
+        replicas: null
+        labels:
+          sablierapp.dev/enable: "true"
+          sablierapp.dev/group: home-assistant-codeserver
+        pod:
+          automountServiceAccountToken: false
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - topologyKey: kubernetes.io/hostname
+                  labelSelector:
+                    # `instance`, not `name`: home-assistant-dad shares the
+                    # `home-assistant` name label via its nameOverride
+                    matchLabels:
+                      app.kubernetes.io/instance: home-assistant
+                      app.kubernetes.io/controller: home-assistant
+        containers:
+          codeserver:
+            image:
+              repository: codercom/code-server
+              tag: 4.150.0
+              pullPolicy: IfNotPresent
+            args:
+              - --auth
+              - "none"
+              - --user-data-dir
+              - "/config/.vscode"
+              - --extensions-dir
+              - "/config/.vscode"
+              - --port
+              - "12321"
+              - "/config"
+            ports:
+              - name: codeserver
+                containerPort: 12321
+                protocol: TCP
+            securityContext:
+              runAsUser: 0
+            probes:
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 12321
+                  periodSeconds: 5
+            resources:
+              requests:
+                cpu: 10m
+                memory: 128Mi
+              limits:
+                memory: 1Gi
     service:
       # Keyed `home-assistant` so this Service stays named plainly
       # `home-assistant`. That is mandatory, not preferable: appdaemon's HA_URL
@@ -241,7 +293,7 @@ spec:
             targetPort: http
             primary: true
       codeserver:
-        controller: home-assistant
+        controller: codeserver
         ports:
           codeserver:
             port: 12321
@@ -292,7 +344,7 @@ spec:
         className: traefik
         annotations:
           cert-manager.io/cluster-issuer: ca-issuer
-          traefik.ingress.kubernetes.io/router.middlewares: network-system-https-redirectscheme@kubernetescrd,home-automation-oauth2-signin@kubernetescrd,home-automation-oauth2-auth@kubernetescrd
+          traefik.ingress.kubernetes.io/router.middlewares: network-system-https-redirectscheme@kubernetescrd,home-automation-oauth2-signin@kubernetescrd,home-automation-oauth2-auth@kubernetescrd,home-automation-home-assistant-codeserver-sablier@kubernetescrd
         tls:
           - hosts:
             - config.homeassistant.${BASE_DOMAIN}
@@ -408,12 +460,10 @@ spec:
         # Keeps the claim if the chart ever stops rendering it.
         retain: true
         # advancedMounts, not globalMounts: all four containers use this claim
-        # but three of them want something other than a plain /config.
+        # but two of them want something other than a plain /config.
         advancedMounts:
           home-assistant:
             app:
-              - path: /config
-            codeserver:
               - path: /config
             nginx:
               - path: /share/nginx
@@ -422,6 +472,9 @@ spec:
             zigbee-flush:
               - path: /config
                 readOnly: true
+          codeserver:
+            codeserver:
+              - path: /config
       zigbee-flush:
         type: configMap
         identifier: zigbee-flush
