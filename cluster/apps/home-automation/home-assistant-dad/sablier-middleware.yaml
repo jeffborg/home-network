@@ -1,0 +1,20 @@
+---
+# Wakes the editor on access; listed after oauth2 so only signed-in users start it.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: home-assistant-dad-codeserver-sablier
+  namespace: home-automation
+spec:
+  plugin:
+    sablier:
+      sablierUrl: http://sablier.network-system.svc.cluster.local:10000
+      group: home-assistant-dad-codeserver
+      sessionDuration: 30m
+      # code-server runs over one long-lived websocket, which only renews the
+      # session through these pokes
+      keepAliveInterval: 1m
+      dynamic:
+        displayName: Home Assistant (dad) editor
+        theme: ghost
+        refreshFrequency: 3s
