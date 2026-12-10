@@ -1,0 +1,71 @@
+---
+# Unbraced $vars only: Flux substitution rejects any ${...} it doesn't own.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mythtv-scripts
+  namespace: media
+data:
+  # Replaces the image entrypoint so the pod can run as the recordings' owner.
+  start.sh: |
+    #!/bin/bash
+    set -euo pipefail
+    mkdir -p "$MYTHCONFDIR"
+    umask 077
+    cat > "$MYTHCONFDIR/config.xml" <<EOF
+    <Configuration>
+      <LocalHostName>$LOCALHOSTNAME</LocalHostName>
+      <Database>
+        <PingHost>1</PingHost>
+        <Host>$DBSERVER</Host>
+        <UserName>mythtv</UserName>
+        <Password>$DBPASSWORD</Password>
+        <DatabaseName>$DBNAME</DatabaseName>
+        <Port>3306</Port>
+      </Database>
+    </Configuration>
+    EOF
+    exec mythbackend
+
+  # Runs before every start. Writes the settings that differ between the jail
+  # and this pod, so they are owned by git rather than whatever was restored.
+  # A no-op until the mythconverg dump has been restored.
+  host-settings.sh: |
+    #!/bin/bash
+    set -euo pipefail
+    q() { mariadb -h "$DBSERVER" -u mythtv -p"$DBPASSWORD" "$DBNAME" -N -e "$1"; }
+    if [ -z "$(q "SHOW TABLES LIKE 'settings'")" ]; then
+      echo "mythconverg is empty; restore the dump first"
+      exit 0
+    fi
+    set_host() {
+      q "DELETE FROM settings WHERE value='$1' AND hostname='$LOCALHOSTNAME';
+         INSERT INTO settings (value, data, hostname) VALUES ('$1', '$2', '$LOCALHOSTNAME');"
+    }
+    set_global() {
+      q "DELETE FROM settings WHERE value='$1' AND hostname IS NULL;
+         INSERT INTO settings (value, data, hostname) VALUES ('$1', '$2', NULL);"
+    }
+    set_host BackendServerAddr "$MYTHTV_ADDR"
+    set_host BackendServerIP "$MYTHTV_ADDR"
+    set_host ListenOnAllIps 1
+    set_global MasterServerName "$LOCALHOSTNAME"
+    # The backend's own guide run calls this instead of a grabber.
+    set_global MythFillEnabled 1
+    set_global MythFillDatabasePath /scripts/mythfill-epg.sh
+    set_global MythFillDatabaseArgs ""
+    echo "host settings applied for $LOCALHOSTNAME as $MYTHTV_ADDR"
+
+  # Loads the in-cluster guide (media/epg) into every video source. Channels
+  # match on xmltvid, which must be the canonical <yourtv-id>.yourtv.au form.
+  mythfill-epg.sh: |
+    #!/bin/bash
+    set -euo pipefail
+    guide=/home/mythtv/guide.xml
+    curl -fsS --max-time 120 -o "$guide.tmp" http://epg.media.svc.cluster.local/guide.xml
+    mv "$guide.tmp" "$guide"
+    sources=$(mariadb -h "$DBSERVER" -u mythtv -p"$DBPASSWORD" "$DBNAME" -N \
+      -e "SELECT sourceid FROM videosource")
+    for s in $sources; do
+      mythfilldatabase --file --sourceid "$s" --xmlfile "$guide"
+    done
