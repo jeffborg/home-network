@@ -63,6 +63,8 @@ spec:
               capabilities:
                 drop: [ALL]
     defaultPodOptions:
+      # app-template defaults this to false; Sablier needs in-cluster credentials
+      automountServiceAccountToken: true
       securityContext:
         runAsNonRoot: true
         runAsUser: 65534
