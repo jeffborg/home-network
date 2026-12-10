@@ -88,6 +88,11 @@ spec:
             - apiGroups: ["apps"]
               resources: ["deployments/scale", "statefulsets/scale"]
               verbs: ["get", "patch", "update"]
+            # Sablier lists CNPG clusters whenever the CRD exists and group discovery
+            # fails without it; read-only, so it can never scale a database
+            - apiGroups: ["postgresql.cnpg.io"]
+              resources: ["clusters"]
+              verbs: ["get", "list", "watch"]
             # --provider.kubernetes.readiness=endpoints
             - apiGroups: [""]
               resources: ["services", "pods"]
