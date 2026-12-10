@@ -1,0 +1,132 @@
+# Drop once velero >= 1.19: arm64 node-agents never expire their kopia list
+# cache (velero-io/velero#10614), so a cache gone stale after repo maintenance
+# fails the next backup with "BLOB not found". A fresh pod has an empty cache.
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: node-agent-arm64-restart
+  namespace: velero
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: node-agent-arm64-restart
+  namespace: velero
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [list, delete]
+  - apiGroups: [apps]
+    resources: [daemonsets]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: node-agent-arm64-restart
+  namespace: velero
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: node-agent-arm64-restart
+subjects:
+  - kind: ServiceAccount
+    name: node-agent-arm64-restart
+    namespace: velero
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: velero-node-agent-arm64-restart
+rules:
+  - apiGroups: [""]
+    resources: [nodes]
+    verbs: [list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: velero-node-agent-arm64-restart
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: velero-node-agent-arm64-restart
+subjects:
+  - kind: ServiceAccount
+    name: node-agent-arm64-restart
+    namespace: velero
+---
+# Before velero-daily-minio (15:30 UTC), which finishes by ~15:40.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: node-agent-arm64-restart-minio
+  namespace: velero
+spec:
+  schedule: "20 15 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      ttlSecondsAfterFinished: 86400
+      template:
+        spec:
+          serviceAccountName: node-agent-arm64-restart
+          restartPolicy: Never
+          containers:
+            - name: restart
+              image: alpine/kubectl:1.36.4
+              command:
+                - /bin/sh
+                - -ec
+                - |
+                  for node in $(kubectl get nodes -l kubernetes.io/arch=arm64 -o jsonpath='{.items[*].metadata.name}'); do
+                    kubectl -n velero delete pod -l name=node-agent --field-selector spec.nodeName="$node" --wait=false
+                  done
+                  sleep 10
+                  kubectl -n velero rollout status daemonset/node-agent --timeout=10m
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+---
+# Before velero-daily-backblaze (17:00 UTC).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: node-agent-arm64-restart-backblaze
+  namespace: velero
+spec:
+  schedule: "50 16 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      ttlSecondsAfterFinished: 86400
+      template:
+        spec:
+          serviceAccountName: node-agent-arm64-restart
+          restartPolicy: Never
+          containers:
+            - name: restart
+              image: alpine/kubectl:1.36.4
+              command:
+                - /bin/sh
+                - -ec
+                - |
+                  for node in $(kubectl get nodes -l kubernetes.io/arch=arm64 -o jsonpath='{.items[*].metadata.name}'); do
+                    kubectl -n velero delete pod -l name=node-agent --field-selector spec.nodeName="$node" --wait=false
+                  done
+                  sleep 10
+                  kubectl -n velero rollout status daemonset/node-agent --timeout=10m
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
