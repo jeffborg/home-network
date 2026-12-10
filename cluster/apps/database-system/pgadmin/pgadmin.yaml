@@ -132,7 +132,7 @@ spec:
         fsGroup: 5050
       containers:
         - name: pgadmin
-          image: docker.io/dpage/pgadmin4:9.19.0
+          image: docker.io/dpage/pgadmin4:9.20.0
           env:
             # Required by the entrypoint, ignored in desktop mode. See the header.
             #
