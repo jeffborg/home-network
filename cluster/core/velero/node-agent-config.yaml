@@ -1,0 +1,19 @@
+---
+# Read by the node-agent (--node-agent-configmap, velero 1.16 format). backupPVC
+# is keyed by the SOURCE storage class, so only linstor-r3 volumes get a
+# one-replica intermediate PVC; Longhorn and everything else are unaffected.
+# TODO: verify a r3 snapshot restores into the r1 class (first test backup).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: velero-node-agent-config
+  namespace: velero
+data:
+  node-agent-config.json: |
+    {
+      "backupPVC": {
+        "linstor-r3": {
+          "storageClass": "linstor-r1-backup"
+        }
+      }
+    }
