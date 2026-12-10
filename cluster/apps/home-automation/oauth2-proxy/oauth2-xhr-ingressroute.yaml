@@ -139,6 +139,9 @@ spec:
       middlewares:
         - name: oauth2-auth
           namespace: home-automation
+        # websocket + asset/XHR traffic must renew the Sablier session too
+        - name: home-assistant-codeserver-sablier
+          namespace: home-automation
       services:
         - name: home-assistant-codeserver
           port: 12321
