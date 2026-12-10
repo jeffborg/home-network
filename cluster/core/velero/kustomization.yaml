@@ -8,3 +8,4 @@ resources:
   - backup-location-backblaze.yaml
   - schedule-minio.yaml
   - schedule-backblaze.yaml
+  - node-agent-arm64-restart.yaml
