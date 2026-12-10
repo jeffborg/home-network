@@ -20,6 +20,9 @@ rules:
   - apiGroups: [apps]
     resources: [daemonsets]
     verbs: [get, list, watch]
+  - apiGroups: [velero.io]
+    resources: [backups, restores, podvolumebackups, podvolumerestores]
+    verbs: [list]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -69,7 +72,7 @@ spec:
   concurrencyPolicy: Forbid
   jobTemplate:
     spec:
-      backoffLimit: 2
+      backoffLimit: 0
       ttlSecondsAfterFinished: 86400
       template:
         spec:
@@ -82,6 +85,17 @@ spec:
                 - /bin/sh
                 - -ec
                 - |
+                  busy() {
+                    kubectl -n velero get backups.velero.io,restores.velero.io,podvolumebackups.velero.io,podvolumerestores.velero.io \
+                      -o jsonpath='{range .items[*]}{.status.phase}{"\n"}{end}' |
+                      grep -Eq '^(New|Accepted|Prepared|InProgress|WaitingForPluginOperations|Finalizing)'
+                  }
+                  # Never restart mid-transfer; give up rather than interrupt a run.
+                  deadline=$(($(date +%s) + 300))
+                  while busy; do
+                    [ "$(date +%s)" -lt "$deadline" ] || { echo "velero still busy, not restarting"; exit 1; }
+                    sleep 30
+                  done
                   for node in $(kubectl get nodes -l kubernetes.io/arch=arm64 -o jsonpath='{.items[*].metadata.name}'); do
                     kubectl -n velero delete pod -l name=node-agent --field-selector spec.nodeName="$node" --wait=false
                   done
@@ -106,7 +120,7 @@ spec:
   concurrencyPolicy: Forbid
   jobTemplate:
     spec:
-      backoffLimit: 2
+      backoffLimit: 0
       ttlSecondsAfterFinished: 86400
       template:
         spec:
@@ -119,6 +133,17 @@ spec:
                 - /bin/sh
                 - -ec
                 - |
+                  busy() {
+                    kubectl -n velero get backups.velero.io,restores.velero.io,podvolumebackups.velero.io,podvolumerestores.velero.io \
+                      -o jsonpath='{range .items[*]}{.status.phase}{"\n"}{end}' |
+                      grep -Eq '^(New|Accepted|Prepared|InProgress|WaitingForPluginOperations|Finalizing)'
+                  }
+                  # Never restart mid-transfer; give up rather than interrupt a run.
+                  deadline=$(($(date +%s) + 300))
+                  while busy; do
+                    [ "$(date +%s)" -lt "$deadline" ] || { echo "velero still busy, not restarting"; exit 1; }
+                    sleep 30
+                  done
                   for node in $(kubectl get nodes -l kubernetes.io/arch=arm64 -o jsonpath='{.items[*].metadata.name}'); do
                     kubectl -n velero delete pod -l name=node-agent --field-selector spec.nodeName="$node" --wait=false
                   done
