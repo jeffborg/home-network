@@ -7,3 +7,4 @@ resources:
   - dns
   - traefik
   - oauth2-proxy
+  - sablier

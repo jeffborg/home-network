@@ -85,6 +85,12 @@ spec:
       # No PASSWORD set, so code-server runs with --auth none, like every other UI here.
       code-server:
         strategy: Recreate
+        # Sablier owns the replica count (0 when idle); omitting it keeps Helm from
+        # scaling it back up on every upgrade
+        replicas: null
+        labels:
+          sablierapp.dev/enable: "true"
+          sablierapp.dev/group: netbootxyz-code-server
         pod:
           affinity:
             podAffinity:
@@ -200,7 +206,7 @@ spec:
           hajimari.io/enable: 'true'
           hajimari.io/icon: 'code-braces'
           hajimari.io/appName: 'netboot.xyz editor'
-          traefik.ingress.kubernetes.io/router.middlewares: network-system-https-redirectscheme@kubernetescrd,network-oauth2-signin@kubernetescrd,network-oauth2-auth@kubernetescrd
+          traefik.ingress.kubernetes.io/router.middlewares: network-system-https-redirectscheme@kubernetescrd,network-oauth2-signin@kubernetescrd,network-oauth2-auth@kubernetescrd,network-netbootxyz-code-sablier@kubernetescrd
         hosts:
           - host: code.netboot.${BASE_DOMAIN}
             paths:
