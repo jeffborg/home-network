@@ -7,4 +7,5 @@ resources:
   - helmrelease.yaml
   - snapshot-controller.yaml
   - linstorcluster.yaml
+  - satellite-storage-pool.yaml
   - satellite-rpi-kbuild.yaml

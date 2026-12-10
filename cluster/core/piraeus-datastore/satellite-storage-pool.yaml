@@ -1,0 +1,16 @@
+---
+# LVM thin pool on every node with the VG (nfd-lvm-feature label). The thin pool
+# is created by hand; see the PR that added this file. Override the names with
+# LINSTOR_VG / LINSTOR_THIN_POOL in cluster-config-settings.
+apiVersion: piraeus.io/v1
+kind: LinstorSatelliteConfiguration
+metadata:
+  name: storage-pool-lvm-thin
+spec:
+  nodeSelector:
+    feature.node.kubernetes.io/lvm-vg-${LINSTOR_VG:=vgdata}: "true"
+  storagePools:
+    - name: lvm-thin
+      lvmThinPool:
+        volumeGroup: ${LINSTOR_VG:=vgdata}
+        thinPool: ${LINSTOR_THIN_POOL:=linstor_thin}
