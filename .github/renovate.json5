@@ -117,6 +117,18 @@
       extractVersionTemplate: '^v(?<version>.+)$',
     },
     {
+      // Traefik plugins (experimental.plugins) are Go modules pinned to a
+      // GitHub release tag; no built-in manager reads them.
+      customType: 'regex',
+      managerFilePatterns: [
+        '/cluster/core/network-system/traefik/.+\\.yaml$/',
+      ],
+      matchStrings: [
+        'moduleName: github\\.com/(?<depName>\\S+)\n *version: (?<currentValue>\\S+)\n',
+      ],
+      datasourceTemplate: 'github-releases',
+    },
+    {
       customType: 'regex',
       managerFilePatterns: [
         '/cluster/crds/traefik/.+\\.yaml$/',
