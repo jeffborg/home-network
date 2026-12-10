@@ -16,7 +16,7 @@ terraform {
     }
     flux = {
       source  = "fluxcd/flux"
-      version = "1.10.1"
+      version = "1.10.2"
     }
     tls = {
       source  = "hashicorp/tls"
