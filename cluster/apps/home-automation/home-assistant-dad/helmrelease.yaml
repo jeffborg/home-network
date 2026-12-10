@@ -142,14 +142,27 @@ spec:
                   ## This means it has a maximum of 20*60=1200 seconds to start up before it fails
                   periodSeconds: 20
                   failureThreshold: 60
-          # Was `addons.codeserver` on the old chart, which rendered a sidecar in
-          # this same Deployment. app-template has no addon concept, so it is
-          # written out as an ordinary container -- same image, same args
-          # (including the `--port`/workingDir pair the addon template appended),
-          # same root securityContext, and still no probes.
-          #
-          # `addons.netshoot.enabled: false` is simply dropped; it rendered
-          # nothing.
+      # Own Deployment so Sablier can scale the editor to 0 without touching
+      # home-assistant-dad; podAffinity keeps it on home-assistant-dad's node to share the RWO PVC.
+      codeserver:
+        type: deployment
+        strategy: Recreate
+        # Sablier owns the replica count; omitted so Helm never resets it
+        replicas: null
+        labels:
+          sablierapp.dev/enable: "true"
+          sablierapp.dev/group: home-assistant-dad-codeserver
+        pod:
+          automountServiceAccountToken: false
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - topologyKey: kubernetes.io/hostname
+                  labelSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: home-assistant-dad
+                      app.kubernetes.io/controller: home-assistant-dad
+        containers:
           codeserver:
             image:
               repository: codercom/code-server
@@ -171,6 +184,20 @@ spec:
                 protocol: TCP
             securityContext:
               runAsUser: 0
+            probes:
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 12321
+                  periodSeconds: 5
+            resources:
+              requests:
+                cpu: 10m
+                memory: 128Mi
+              limits:
+                memory: 1Gi
     service:
       # Keyed `home-assistant-dad` so this Service keeps that name. That
       # is mandatory, not preferable: the home-assistant-dad-mcp Deployment
@@ -186,7 +213,7 @@ spec:
             targetPort: http
             primary: true
       codeserver:
-        controller: home-assistant-dad
+        controller: codeserver
         ports:
           codeserver:
             port: 12321
@@ -222,7 +249,7 @@ spec:
         className: traefik
         annotations:
           cert-manager.io/cluster-issuer: ca-issuer
-          traefik.ingress.kubernetes.io/router.middlewares: network-system-https-redirectscheme@kubernetescrd,home-automation-oauth2-signin@kubernetescrd,home-automation-oauth2-auth@kubernetescrd
+          traefik.ingress.kubernetes.io/router.middlewares: network-system-https-redirectscheme@kubernetescrd,home-automation-oauth2-signin@kubernetescrd,home-automation-oauth2-auth@kubernetescrd,home-automation-home-assistant-dad-codeserver-sablier@kubernetescrd
         tls:
           - hosts:
             - config.homeassistant-dad.${BASE_DOMAIN}
@@ -330,7 +357,6 @@ spec:
         # covered the app-template 3.7.3 releases, so this claim carries no
         # resource-policy today.
         retain: true
-        # Both containers mount the claim at /config, so a globalMount
-        # reproduces the old chart's pod spec exactly.
+        # HA and its editor both mount the claim at /config
         globalMounts:
           - path: /config
