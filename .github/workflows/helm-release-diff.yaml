@@ -148,7 +148,8 @@ jobs:
             for r in "${added_repos[@]:-}"; do
               [ "$r" = "$key" ] && return 0
             done
-            helm repo add "$name" "$url" --force-update 2>/dev/null || true
+            # OCI repos have no index to add; render_chart pulls them by URL.
+            [[ "$url" == oci://* ]] || helm repo add "$name" "$url" --force-update 2>/dev/null || true
             added_repos+=("$key")
           }
 
@@ -194,7 +195,10 @@ jobs:
             # that format-checks such a field rejects the whole render --
             # authelia's redirect_uris as uri, app-template's
             # requestRedirect.hostname as a pattern. See #3467.
-            helm template "$release_name" "$repo_name/$chart_name" \
+            local chart_ref="$repo_name/$chart_name" repo_url
+            repo_url=$(python3 -c "import json,sys; print(json.loads(sys.argv[1]).get(sys.argv[2], ''))" "$REPO_MAP" "$repo_name")
+            [[ "$repo_url" == oci://* ]] && chart_ref="$repo_url/$chart_name"
+            helm template "$release_name" "$chart_ref" \
               --namespace "$release_namespace" \
               --version "$chart_version" \
               --kube-version "${KUBE_VERSION}" \

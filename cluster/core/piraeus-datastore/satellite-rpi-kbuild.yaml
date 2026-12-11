@@ -1,0 +1,33 @@
+---
+# Raspberry Pi OS headers symlink scripts/ to ../../lib/linux-kbuild-<ver>+rpt,
+# which the loader image lacks and which changes with every kernel. Link the
+# host's copies in before the stock entrypoint (/entry.sh, verified in the image).
+# arm64 only: the image already ships linux-kbuild-6.1 for Debian 12 amd64.
+# TODO: not yet built on a live node, Pi or amd64; check the loader logs.
+apiVersion: piraeus.io/v1
+kind: LinstorSatelliteConfiguration
+metadata:
+  name: rpi-kbuild
+spec:
+  nodeSelector:
+    kubernetes.io/arch: arm64
+  podTemplate:
+    spec:
+      initContainers:
+        - name: drbd-module-loader
+          command:
+            - /bin/sh
+            - -c
+            - for d in /host-usr-lib/linux-kbuild-*; do ln -sfn "$d" /usr/lib/; done; exec /entry.sh
+          securityContext:
+            # The operator sets it read-only, which would fail the ln.
+            readOnlyRootFilesystem: false
+          volumeMounts:
+            - name: host-usr-lib
+              mountPath: /host-usr-lib
+              readOnly: true
+      volumes:
+        - name: host-usr-lib
+          hostPath:
+            path: /usr/lib
+            type: Directory
