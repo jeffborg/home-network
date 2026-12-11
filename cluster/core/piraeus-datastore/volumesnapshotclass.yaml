@@ -1,0 +1,10 @@
+---
+# The label is how Velero picks the snapshot class for a driver.
+apiVersion: snapshot.storage.k8s.io/v1
+kind: VolumeSnapshotClass
+metadata:
+  name: linstor
+  labels:
+    velero.io/csi-volumesnapshot-class: "true"
+driver: linstor.csi.linbit.com
+deletionPolicy: Delete

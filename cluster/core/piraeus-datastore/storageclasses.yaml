@@ -1,0 +1,30 @@
+---
+# Three DRBD replicas on the storage nodes' thin pools; other nodes attach
+# diskless over the network. Not the default class.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: linstor-r3
+provisioner: linstor.csi.linbit.com
+parameters:
+  linstor.csi.linbit.com/storagePool: lvm-thin
+  linstor.csi.linbit.com/placementCount: "3"
+  csi.storage.k8s.io/fstype: ext4
+reclaimPolicy: Delete
+allowVolumeExpansion: true
+volumeBindingMode: WaitForFirstConsumer
+---
+# Single replica, only for Velero's temporary data-mover backup PVCs
+# (velero/node-agent-config.yaml).
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: linstor-r1-backup
+provisioner: linstor.csi.linbit.com
+parameters:
+  linstor.csi.linbit.com/storagePool: lvm-thin
+  linstor.csi.linbit.com/placementCount: "1"
+  csi.storage.k8s.io/fstype: ext4
+reclaimPolicy: Delete
+allowVolumeExpansion: true
+volumeBindingMode: WaitForFirstConsumer

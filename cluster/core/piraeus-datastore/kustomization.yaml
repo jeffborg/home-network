@@ -9,3 +9,5 @@ resources:
   - linstorcluster.yaml
   - satellite-storage-pool.yaml
   - satellite-rpi-kbuild.yaml
+  - storageclasses.yaml
+  - volumesnapshotclass.yaml
