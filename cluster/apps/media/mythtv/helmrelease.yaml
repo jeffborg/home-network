@@ -24,6 +24,9 @@ spec:
       mythtv:
         type: deployment
         strategy: Recreate
+        # 0 until the jail's dump is restored: v36 writes a fresh schema into an
+        # empty mythconverg on start, which the v30 restore would then trip over.
+        replicas: 0
         pod:
           annotations:
             backup.velero.io/backup-volumes: home
