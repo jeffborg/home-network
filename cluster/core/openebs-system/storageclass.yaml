@@ -14,16 +14,18 @@
 # the volume is created — which matters because the free space is uneven
 # (node1 ~1.5T, node3 ~580G, node2 ~115G).
 #
-# There is deliberately no allowedTopologies hostname list: the node plugin only
-# runs where the `lvm-vg-vgdata` NFD label exists (#3067), so only those nodes
-# register a CSINode for this driver and publish CSIStorageCapacity, and the
-# scheduler filters the rest out on its own. If the label were ever missing
-# everywhere, a volume stays Pending rather than landing somewhere unsuitable.
+# The NFD label (#3067) already limits the driver to nodes with vgdata. On top of
+# that, node2 is excluded: its vgdata has too little spare space for new
+# volumes. Remove the list once that changes.
 apiVersion: storage.k8s.io/v1
 kind: StorageClass
 metadata:
   name: local-lvm
 provisioner: local.csi.openebs.io
+allowedTopologies:
+  - matchLabelExpressions:
+      - key: openebs.io/nodename
+        values: [node1, node3]
 parameters:
   storage: lvm
   volgroup: vgdata
