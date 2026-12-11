@@ -71,9 +71,11 @@ configMapGenerator:
   - name: grafana-dashboard-metallb
     files:
       - dashboards/metallb.json
-  - name: grafana-dashboard-velero
+  # Renamed with the uid change: Grafana 13 can't change a provisioned
+  # dashboard's uid in place ("deprecatedInternalID ... already in use").
+  - name: grafana-dashboard-velero-backups
     files:
-      - dashboards/velero.json
+      - dashboards/velero-backups.json
   - name: grafana-dashboard-idrac-r710
     files:
       - dashboards/idrac-r710.json
