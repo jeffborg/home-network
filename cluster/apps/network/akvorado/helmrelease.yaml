@@ -19,13 +19,10 @@ spec:
   values:
     global:
       alwaysAppendIdentifierToResourceName: true
-    defaultPodOptions:
-      annotations:
-        # Every component fetches its config from the orchestrator at startup.
-        configmap.reloader.stakater.com/reload: akvorado-config
-        secret.reloader.stakater.com/reload: akvorado-networks
     controllers:
       clickhouse:
+        annotations:
+          configmap.reloader.stakater.com/reload: akvorado-clickhouse-config
         strategy: Recreate
         pod:
           # ClickHouse 26.6+ needs AVX2; local-lvm already rules out node2.
@@ -103,6 +100,11 @@ spec:
               limits:
                 memory: 1Gi
       orchestrator:
+        # Reloader reads Deployment annotations, not pod ones. Every Akvorado
+        # component fetches its config from the orchestrator at startup.
+        annotations: &reload
+          configmap.reloader.stakater.com/reload: akvorado-config
+          secret.reloader.stakater.com/reload: akvorado-networks
         containers:
           app:
             image:
@@ -126,6 +128,7 @@ spec:
               limits:
                 memory: 256Mi
       console:
+        annotations: *reload
         containers:
           app:
             image:
@@ -142,6 +145,7 @@ spec:
               limits:
                 memory: 256Mi
       inlet:
+        annotations: *reload
         containers:
           app:
             image:
@@ -158,6 +162,7 @@ spec:
               limits:
                 memory: 256Mi
       outlet:
+        annotations: *reload
         containers:
           app:
             image:
