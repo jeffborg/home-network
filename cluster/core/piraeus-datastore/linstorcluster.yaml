@@ -5,4 +5,7 @@ apiVersion: piraeus.io/v1
 kind: LinstorCluster
 metadata:
   name: linstorcluster
-spec: {}
+spec:
+  # NFS export behind ReadWriteMany volumes; nothing here uses RWX. Re-enable if needed.
+  nfsServer:
+    enabled: false
