@@ -1,0 +1,15 @@
+---
+flow:
+  inputs:
+    # NetFlow v9
+    - type: udp
+      decoder: netflow
+      listen: :2055
+      workers: 2
+      receive-buffer: 212992
+    # IPFIX
+    - type: udp
+      decoder: netflow
+      listen: :4739
+      workers: 2
+      receive-buffer: 212992

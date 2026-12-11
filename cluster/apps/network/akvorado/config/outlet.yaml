@@ -1,0 +1,40 @@
+---
+geoip:
+  optional: true
+  asn-database:
+    - /usr/share/GeoIP/asn.mmdb
+  geo-database:
+    - /usr/share/GeoIP/country.mmdb
+
+networks:
+  networks:
+    10.0.0.0/8:
+      name: lan
+      role: internal
+    172.16.0.0/12:
+      name: lan
+      role: internal
+    192.168.0.0/16:
+      name: lan
+      role: internal
+
+flow:
+  state-persist-file: /run/akvorado/flow.state
+
+metadata:
+  cache-persist-file: /run/akvorado/metadata.cache
+  providers:
+    - type: snmp
+      credentials:
+        ::/0:
+          communities: ${AKVORADO_SNMP_COMMUNITY:=public}
+
+core:
+  # Only used when a flow carries no sampling rate; unsampled export is 1.
+  default-sampling-rate: 1
+  exporter-classifiers:
+    - ClassifyRole("gateway")
+  interface-classifiers:
+    # Guess at the gateway's WAN naming; revisit once SNMP shows real names.
+    - Interface.Name matches "^(?i)(ppp|wan)" && ClassifyExternal()
+    - ClassifyInternal()

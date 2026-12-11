@@ -1,0 +1,8 @@
+---
+# Authelia sets Remote-User; an empty default login refuses anything that
+# bypassed it.
+auth:
+  default-user:
+    login: ""
+database:
+  dsn: /run/akvorado/console.sqlite

@@ -1,0 +1,17 @@
+---
+# Authelia forward-auth for network-namespace HTTPRoutes; extensionRef can't
+# cross namespaces. Akvorado reads the Remote-* headers as the user.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: authelia-forwardauth
+  namespace: network
+spec:
+  forwardAuth:
+    address: http://authelia.auth-system.svc.cluster.local/api/authz/forward-auth
+    trustForwardHeader: true
+    authResponseHeaders:
+      - Remote-User
+      - Remote-Groups
+      - Remote-Email
+      - Remote-Name

@@ -1,0 +1,26 @@
+<clickhouse>
+ <!-- Don't keep system logs forever -->
+ <asynchronous_metric_log><ttl>event_date + INTERVAL 30 DAY DELETE</ttl></asynchronous_metric_log>
+ <metric_log><ttl>event_date + INTERVAL 30 DAY DELETE</ttl></metric_log>
+ <part_log><ttl>event_date + INTERVAL 30 DAY DELETE</ttl></part_log>
+ <text_log><ttl>event_date + INTERVAL 30 DAY DELETE</ttl></text_log>
+ <query_log><ttl>event_date + INTERVAL 30 DAY DELETE</ttl></query_log>
+ <query_thread_log><ttl>event_date + INTERVAL 30 DAY DELETE</ttl></query_thread_log>
+ <query_metric_log><ttl>event_date + INTERVAL 30 DAY DELETE</ttl></query_metric_log>
+ <query_views_log><ttl>event_date + INTERVAL 30 DAY DELETE</ttl></query_views_log>
+ <trace_log><ttl>event_date + INTERVAL 30 DAY DELETE</ttl></trace_log>
+ <error_log><ttl>event_date + INTERVAL 30 DAY DELETE</ttl></error_log>
+ <latency_log><ttl>event_date + INTERVAL 30 DAY DELETE</ttl></latency_log>
+ <!-- Sized for a 2Gi limit, not a dedicated host -->
+ <mark_cache_size>268435456</mark_cache_size>
+ <prometheus>
+  <endpoint>/metrics</endpoint>
+  <metrics>true</metrics>
+  <events>true</events>
+  <asynchronous_metrics>true</asynchronous_metrics>
+ </prometheus>
+ <logger>
+  <level>warning</level>
+  <console>1</console>
+ </logger>
+</clickhouse>
