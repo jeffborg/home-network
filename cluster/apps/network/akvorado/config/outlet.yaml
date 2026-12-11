@@ -7,16 +7,8 @@ geoip:
     - /usr/share/GeoIP/country.mmdb
 
 networks:
-  networks:
-    10.0.0.0/8:
-      name: lan
-      role: internal
-    172.16.0.0/12:
-      name: lan
-      role: internal
-    192.168.0.0/16:
-      name: lan
-      role: internal
+  # Named subnets, SOPS-encrypted: networks.sops.yaml.
+  networks: !include "networks.yaml"
 
 flow:
   state-persist-file: /run/akvorado/flow.state

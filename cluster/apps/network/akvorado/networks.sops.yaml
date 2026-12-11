@@ -1,0 +1,57 @@
+# Akvorado `networks` map, !included by config/outlet.yaml. SOPS-encrypted
+# because it carries the ISP-delegated IPv6 prefix.
+apiVersion: v1
+kind: Secret
+metadata:
+    name: akvorado-networks
+    namespace: network
+stringData:
+    networks.yaml: ENC[AES256_GCM,data:sM9UeefY/yXtBRkmrBlN6XEcKYpMt+BXAenUpxPFEV0klpsny0YFqi7JONDJF2vgj0Yf0x6cAiimPOpnUrWqrCq9b9DdFGYVs5gqWQ4+DpS0CAR788ejNL4DwgqohImzyURYiJTYAk4lTy+wSMH3ZPPOGicuz7nibtZdYEVdir377d/0onMbU/IHYR5Pbgrl+y2ESOjF47DCZMDvXyixHHphyZtvoprg3FS1lV7W/Xvd8MsrVIC9yMCy3by8rn44vRY1fMSjHkyd0kD8lNdqrT7ukiaukgiB5APoRRrOTaypaYQLe0G4i//v2QE5eYtNv4ZGgO7zuhwxcKvZGKZ1Q7zmOqDPHvyhVM1N84oudFn3p7S1fP+RsiSWmDFnQ89NbWCi2OXnHjhBYrby7Kkvc37RqGiE8fQlazxE5gyuiZGKTgCKUbppY9p1yNiP63BX6Lo/onQvXRWwr5BkUaX7OrmTEAO/oiQfuzGFKGG/LQNAgEl0gcp8c5Naifs9IZdjxUb7Im291OP6AyXlEVnO8utmd/1f2HOjAob81IvJBKtOB9Vvyq1oqscQ,iv:iiTaKIbPOuRHi79xujmlMuzAKuTe85ritkSsdEEVxpw=,tag:It/XYxcUhxNQO2I2qpwDMw==,type:str]
+sops:
+    encrypted_regex: ((?i)(pass|secret($|[^N])|key|token|^data$|^stringData))
+    lastmodified: "2026-12-11T22:26:07Z"
+    mac: ENC[AES256_GCM,data:j3zQGmEVMmSpSQkzX9WT74A0TgAvACG0tzABqLBmvGZOHiMAtfr9XTttbAuaZOHd6O3HeTdNBm78i2i495/MUY07mLK2UAm143PJ/bsn2dr3DzkTO0zCcme531O5nCq6OcxpEOtol6Rjt2In6vv6417YMaYNr91fmixth8uxZrU=,iv:9G9APr13BD8Y2Z9Vtnm4JGtTwlW1a/9hK+RvOBRqrXo=,tag:g2CtZRXmUH5encyJAXzhKA==,type:str]
+    pgp:
+        - created_at: "2026-12-11T22:26:07Z"
+          enc: |-
+            -----BEGIN PGP MESSAGE-----
+
+            hQIMA/M6fje6Wa1jARAAgjDIMRlaE9cra78sWCP58bj6pfcpgMRByT3Wm2oLZMTf
+            k07/a8dviJDY77ZgCELe41VLdPHl0PoU1rSMlC2VQT0cfReUQB/ThYmhiqs9jMNt
+            rsRHNimhofyyf4W83MDRtPO/mBnV1/x5o1M7xEw9n7OgQ+UoTtFotRlKH7ZXJjnS
+            VY8p363ZCrlAK59nBS9Vc24inx71hMQafi9YBifVm7+MlCcRfIRNK5fUIRMJAD1q
+            AbO6pXn/jaQJ/EP/pQJxAsMi8nH33qvWkcL/seg7Q/hfkPPlSYTDVtHg389XeXGX
+            DPVz88qwkOkZC8ZOdWrMad7jugHTvS2e0cdUJVGPKEYObFi5g6UaNn81p+SS8/jm
+            /HKZTUuTBtPQDB2R/8yFZ2K19mnAOGROZSbEq4VD/+Ce1VZlb2zuJbeSSczT7Izy
+            YZ6lm6k+/ssShsznTO9QDbmPJOI6RSXd052cuEdZvBlGTWQH2hXVHZR0rbyBZX7U
+            eF1EV3SgdMtl53sm9VSDm/DSopRLQ1P9OOv5w/xqnvegEE0wNVxhH4EN9cYrkL+6
+            VmfAX4JZSMgHue/5bAMViTuWZ6uZy6VOV8zeKaJkkk2AzdVz0+1oT75maTQFBs8U
+            3ssSxlvAzp10a7Lscf9i6pjJ+9SzmUnLZ1fsL/8cGOWR6a88MGpyt+AoqHu5tXXU
+            aAEJAhCNdF5YqCc/8MFXSGBsXgKxSagNi5P+Va/RXBoy62RK9rvtFRs4ZHiJgi1S
+            6VT/xYHws2s4oApC/2b4eEOIwUkIKvXXK+l9mPpBcGCWi9bSf8xssS91Ce+tHTfU
+            ushXgaPY9WRX
+            =DfYY
+            -----END PGP MESSAGE-----
+          fp: E1B9ED7DD949E306B657E2EB001154C49571BA66
+        - created_at: "2026-12-11T22:26:07Z"
+          enc: |-
+            -----BEGIN PGP MESSAGE-----
+
+            hQIMA/wevS2MWPqcAQ/+NviK6lY8CQyLpisga2P22GhPSwvAUBA2EHMXGQJfe5MM
+            Xj4TX/70R+qtmDzGM8zv3SaUXu7px10E9W4GMVVPxiGvav5ehxdIqXj197tELI5x
+            IbGCaK9KDvk9b8Fd9RDi2+SlDjg81LJvZoWMbaReZ0BIKhJ6I2azhPtGsNSAKT7g
+            esxXh77h0uU0je5LhVtJGSmgSD8IuuN+dTc8hSKoVW/Q1Xj1bTSWo+GM/LMwPGTI
+            IHes6apavT/0TfhZoI5XR+l4mS2wBTypACkMK7eztjb7CK9WHTkia4rgEA84iJPI
+            z8e2KK50f0ZKeAOLKPZT0G/5PVFhtKfG7lbkvYcv+OBOL7na3C1MNGr/e9T8zuNx
+            y4v0lKq8jFsePhSyo2OUo1scx7IIwPnQKdrHS6B7NPt7rM2ID/6O/fRdtyejN68i
+            7HU+YBgzSAbQp8RLTLdAHRxTczT6/k85nPwVRWl3eUsqZ2FIflHPQnfi0MJ8OCi3
+            6dLfQ+88pvQJmSiriFOgOaNfvqS4WVgcvwPhkQwPuK3Z1t2fkGUVFuldx94woUsc
+            cLQNSMQlwmrNsRu5U5ENhDFhHVNP35+sq55qIuMYTSCnFqHEtuU8b8eEREk46EUb
+            orgE3KcyScOUGf1/vov/pwQLfCT3ZrbdP++k9EeSDEZ5cWIGXldtiiR0v1lKPeTU
+            aAEJAhBwvFJK7YQe7DdKlo7aLxmf+QhPF9DFhqosxT59PJ1jehQsFnNeU2ZApg7k
+            KYaOAaC5HlLDaAqeF5x4egO+fvS0yTqVw0vvwar51jh7cR+q0N8m5vOt1nH+DA1d
+            19NJj3MSftCK
+            =GIOU
+            -----END PGP MESSAGE-----
+          fp: DC28FBF0B880CCFC8CC1F5144447FB4C8CBA9DE0
+    version: 3.13.2
