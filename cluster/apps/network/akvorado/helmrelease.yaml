@@ -163,15 +163,19 @@ spec:
               repository: quay.io/akvorado/akvorado
               tag: 2026.12.0
             args: [outlet, http://akvorado-orchestrator:8080]
+            env:
+              # The GeoIP prefix tree is rebuilt from scratch on start and every
+              # update; GC harder rather than hit the limit during the rebuild.
+              GOMEMLIMIT: 1200MiB
             probes:
               liveness: *akvprobe
               readiness: *akvprobe
             resources:
               requests:
                 cpu: 20m
-                memory: 128Mi
-              limits:
                 memory: 512Mi
+              limits:
+                memory: 1536Mi
           geoip:
             image:
               repository: quay.io/akvorado/ipinfo-geoipupdate
