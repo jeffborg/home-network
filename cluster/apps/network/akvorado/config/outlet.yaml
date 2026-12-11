@@ -35,6 +35,6 @@ core:
   exporter-classifiers:
     - ClassifyRole("gateway")
   interface-classifiers:
-    # Guess at the gateway's WAN naming; revisit once SNMP shows real names.
-    - Interface.Name matches "^(?i)(ppp|wan)" && ClassifyExternal()
+    # eth3 is the gateway's WAN port (SNMP gives no descriptions).
+    - Interface.Name == "eth3" && ClassifyExternal()
     - ClassifyInternal()
