@@ -9,3 +9,5 @@ resources:
   - schedule-minio.yaml
   - schedule-backblaze.yaml
   - node-agent-arm64-restart.yaml
+  - node-agent-config.yaml
+  - resource-policy.yaml

@@ -191,6 +191,9 @@ spec:
       # repository across all historical snapshots, not one backup. Storage is
       # temporarily both repositories until the restic TTL runs out.
       uploaderType: kopia
+      # CSI snapshots + data mover for linstor PVCs labelled backup-method=snapshot
+      # (resource-policy.yaml). Still no VSL: CSI does not use one.
+      features: EnableCSI
       # New in velero 1.14: repository maintenance (prune/GC) left the server
       # pod and now runs as its own Job. The chart ships NO requests or limits
       # for it, which makes the Job BestEffort -- first in line for eviction
@@ -247,6 +250,9 @@ spec:
     # Safe here because that path is already in use on every node, Pis included
     # -- longhorn-csi-plugin and lvm-localpv both mount under it.
     nodeAgent:
+      # backupPVC storage class for the data mover (node-agent-config.yaml).
+      extraArgs:
+        - --node-agent-configmap=velero-node-agent-config
       # Same failure the server hit, one tier down: pod volume backups were
       # OOM-killed at 512Mi (stderr=: signal: killed), and the two busiest
       # pods measured 510Mi and 505Mi peaks against that limit.

@@ -35,6 +35,12 @@ spec:
       - persistentvolumes
       - persistentvolumeclaims
     snapshotVolumes: false
+    # The volume policy's snapshot action overrides snapshotVolumes: false for
+    # matched PVCs only; snapshotMoveData uploads those snapshots to this BSL.
+    resourcePolicy:
+      kind: configmap
+      name: velero-resource-policy
+    snapshotMoveData: true
     storageLocation: backblaze
     # The list of locations in which to store volume snapshots created for backups under this schedule.
     # volumeSnapshotLocations REMOVED. It named `minio`/`backblaze`, which are
