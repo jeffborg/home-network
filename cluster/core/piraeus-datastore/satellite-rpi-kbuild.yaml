@@ -3,7 +3,6 @@
 # which the loader image lacks and which changes with every kernel. Link the
 # host's copies in before the stock entrypoint (/entry.sh, verified in the image).
 # arm64 only: the image already ships linux-kbuild-6.1 for Debian 12 amd64.
-# TODO: not yet built on a live node, Pi or amd64; check the loader logs.
 apiVersion: piraeus.io/v1
 kind: LinstorSatelliteConfiguration
 metadata:
