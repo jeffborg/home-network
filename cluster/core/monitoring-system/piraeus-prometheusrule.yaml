@@ -1,0 +1,70 @@
+---
+# Piraeus/DRBD rules on top of the upstream ones (piraeus-datastore/monitoring.yaml).
+# Metric names and values verified in drbd-reactor v1.12.0 and linstor-server v1.35.3.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: piraeus
+  namespace: monitoring-system
+spec:
+  groups:
+    - name: piraeus-kured
+      rules:
+        # Gate for kured, like LonghornVolumesNotHealthy: no `for`, blackholed.
+        # drbd-reactor has no peer disk-state metric, but every satellite exports
+        # its own drbd_device_state, so a peer that isn't UpToDate shows on its node.
+        # TODO: confirm idle diskless-to-diskless connections don't sit non-Connected.
+        - alert: DrbdResourcesNotHealthy
+          expr: |
+            count(
+                 drbd_peerdevice_outofsync_bytes > 0
+              or drbd_connection_state{drbd_connection_state!="Connected"} == 1
+              or drbd_device_state{drbd_device_state!~"UpToDate|Diskless"} == 1
+              or drbd_device_unintentionaldiskless == 1
+              or drbd_device_quorum == 0
+            ) > 0
+          labels:
+            severity: info
+          annotations:
+            summary: '{{ $value }} DRBD device(s)/connection(s) out of sync, disconnected or without quorum'
+            description: 'Blocks kured reboots until DRBD has resynced. The upstream drbd* alerts are the ones that notify.'
+
+        # Without this a dead exporter reads as healthy DRBD. Fewer healthy
+        # satellite targets than nodes (every node runs one), or no controller.
+        # TODO: confirm the live job labels (taken from the upstream rules).
+        - alert: PiraeusExportersNotHealthy
+          expr: |
+            count(up{job=~".*/linstor-satellite"} == 1) < count(kube_node_info)
+            or absent(up{job=~".*/linstor-satellite"} == 1)
+            or absent(up{job="linstor-controller"} == 1)
+          labels:
+            severity: info
+          annotations:
+            summary: 'A LINSTOR controller or drbd-reactor scrape target is down or missing'
+            description: 'Blocks kured reboots, since DRBD health cannot be seen. PiraeusExporterDown notifies if it persists.'
+
+        - alert: PiraeusExporterDown
+          expr: |
+            count(up{job=~".*/linstor-satellite"} == 1) < count(kube_node_info)
+            or absent(up{job=~".*/linstor-satellite"} == 1)
+            or absent(up{job="linstor-controller"} == 1)
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'A LINSTOR controller or drbd-reactor scrape target has been down or missing for 15m'
+            description: 'DrbdResourcesNotHealthy cannot see that node, and kured stays blocked. Check the linstor-satellite.<node> and linstor-controller pods in piraeus-datastore.'
+
+    - name: piraeus-capacity
+      rules:
+        - alert: LinstorThinPoolUsageHigh
+          expr: |
+            1 - linstor_storage_pool_capacity_free_bytes{driver="LVM_THIN"}
+              / linstor_storage_pool_capacity_total_bytes{driver="LVM_THIN"}
+            > 0.80
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'LINSTOR pool {{ $labels.storage_pool }} on {{ $labels.node }} is {{ $value | humanizePercentage }} used'
+            description: 'Thin pool {{ $labels.backing_pool }} overcommits; a full pool fails writes on every volume in it. Grow it with lvextend.'
