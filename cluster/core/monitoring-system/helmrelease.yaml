@@ -549,6 +549,7 @@ spec:
               - velero.io
             resources:
               - podvolumebackups
+              - backupstoragelocations
             verbs: ["list", "watch"]
           - apiGroups:
               - k3s.cattle.io
@@ -753,6 +754,15 @@ spec:
                   version: v1
                   kind: PodVolumeBackup
                 metricNamePrefix: velero
+                labelsFromPath:
+                  backup: [metadata, labels, velero.io/backup-name]
+                  location: [spec, backupStorageLocation]
+                  phase: [status, phase]
+                  pod_namespace: [spec, pod, namespace]
+                  pod: [spec, pod, name]
+                  volume: [spec, volume]
+                  node: [spec, node]
+                  message: [status, message]
                 metrics:
                   - name: "podvolumebackup_completion_timestamp"
                     help: "Completion time of a velero PodVolumeBackup, labelled with its outcome."
@@ -760,14 +770,34 @@ spec:
                       type: Gauge
                       gauge:
                         path: [status, completionTimestamp]
+                  - name: "podvolumebackup_start_timestamp"
+                    help: "Start time of a velero PodVolumeBackup."
+                    each:
+                      type: Gauge
+                      gauge:
+                        path: [status, startTimestamp]
+                  - name: "podvolumebackup_total_bytes"
+                    help: "Size of the volume a velero PodVolumeBackup covered."
+                    each:
+                      type: Gauge
+                      gauge:
+                        path: [status, progress, totalBytes]
+              - groupVersionKind:
+                  group: velero.io
+                  version: v1
+                  kind: BackupStorageLocation
+                metricNamePrefix: velero
+                metrics:
+                  - name: "backupstoragelocation_phase"
+                    help: "Phase of a velero BackupStorageLocation."
+                    each:
+                      type: StateSet
+                      stateSet:
+                        labelName: phase
+                        path: [status, phase]
+                        list: [Available, Unavailable]
                     labelsFromPath:
-                      backup: [metadata, labels, velero.io/backup-name]
-                      phase: [status, phase]
-                      pod_namespace: [spec, pod, namespace]
-                      pod: [spec, pod, name]
-                      volume: [spec, volume]
-                      node: [spec, node]
-                      message: [status, message]
+                      location: [metadata, name]
               # k3s etcd snapshots (local and S3), one object per snapshot; value
               # is the creation time so rules can find the newest per node/storage.
               - groupVersionKind:
