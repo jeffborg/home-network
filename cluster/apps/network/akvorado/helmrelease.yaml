@@ -23,6 +23,7 @@ spec:
       annotations:
         # Every component fetches its config from the orchestrator at startup.
         configmap.reloader.stakater.com/reload: akvorado-config
+        secret.reloader.stakater.com/reload: akvorado-networks
     controllers:
       clickhouse:
         strategy: Recreate
@@ -287,8 +288,14 @@ spec:
             app:
               - path: /var/lib/kafka/data
       config:
-        type: configMap
-        name: akvorado-config
+        type: custom
+        volumeSpec:
+          projected:
+            sources:
+              - configMap:
+                  name: akvorado-config
+              - secret:
+                  name: akvorado-networks
         advancedMounts:
           orchestrator:
             app:
