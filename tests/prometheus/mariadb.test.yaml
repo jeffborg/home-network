@@ -1,0 +1,131 @@
+# Shared MariaDB rules in mariadb-prometheusrule.yaml. Timestamps track the
+# evaluation clock (60 per 1m step) when a backup is "fresh".
+rule_files: [mariadb-rules.yaml]
+evaluation_interval: 1m
+tests:
+  # Healthy: up, few connections, every backup recent.
+  - interval: 1m
+    input_series:
+      - series: 'mysql_up{instance="mariadb-0"}'
+        values: '1x300'
+      - series: 'mysql_global_status_threads_connected{instance="mariadb-0"}'
+        values: '10x300'
+      - series: 'mysql_global_variables_max_connections{instance="mariadb-0"}'
+        values: '151x300'
+      - series: 'mysql_global_status_aborted_connects{instance="mariadb-0"}'
+        values: '0x300'
+      - series: 'csi_volumesnapshot_creation_timestamp{namespace="database-system",physicalbackup="mariadb-snapshot",snapshot="s1",ready="true"}'
+        values: '0+60x300'
+      - series: 'kube_job_status_completion_time{namespace="database-system",job_name="mariadb-physical-20261211154500"}'
+        values: '0+60x300'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="database-system",cronjob="mariadb-daily"}'
+        values: '0+60x300'
+    alert_rule_test:
+      - {eval_time: 4h, alertname: MariaDBDown, exp_alerts: []}
+      - {eval_time: 4h, alertname: MariaDBConnectionsNearLimit, exp_alerts: []}
+      - {eval_time: 4h, alertname: MariaDBFailedConnections, exp_alerts: []}
+      - {eval_time: 4h, alertname: MariaDBSnapshotStale, exp_alerts: []}
+      - {eval_time: 4h, alertname: MariaDBPhysicalBackupStale, exp_alerts: []}
+      - {eval_time: 4h, alertname: MariaDBLogicalBackupStale, exp_alerts: []}
+      - {eval_time: 4h, alertname: MariaDBNeverSnapshotted, exp_alerts: []}
+      - {eval_time: 4h, alertname: MariaDBNeverPhysicallyBackedUp, exp_alerts: []}
+      - {eval_time: 4h, alertname: MariaDBMetricsMissing, exp_alerts: []}
+
+  # Down, at the connection limit, and rejecting logins.
+  - interval: 1m
+    input_series:
+      - series: 'mysql_up{instance="mariadb-0"}'
+        values: '1x5 0x30'
+      - series: 'mysql_global_status_threads_connected{instance="mariadb-0"}'
+        values: '140x35'
+      - series: 'mysql_global_variables_max_connections{instance="mariadb-0"}'
+        values: '151x35'
+      - series: 'mysql_global_status_aborted_connects{instance="mariadb-0"}'
+        values: '0+5x35'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: MariaDBDown
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: 'The shared MariaDB is down'
+              description: 'The exporter cannot reach MariaDB, so every consumer (MythTV first) is down. Check `kubectl -n database-system get mariadb,pods`.'
+      - eval_time: 30m
+        alertname: MariaDBConnectionsNearLimit
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: 'MariaDB is at 92.72% of max_connections'
+              description: 'New connections will be refused at 100%. Find the app holding them in phpMyAdmin (Status > Processes).'
+      - eval_time: 35m
+        alertname: MariaDBFailedConnections
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: mariadb-0}
+            exp_annotations:
+              summary: 'MariaDB is rejecting connection attempts'
+              description: '75 aborted connects in 15m. Check the User password Secret in database-system matches the app copy.'
+
+  # Every backup stopped at t=0; at 40h all three are stale.
+  - interval: 1m
+    input_series:
+      - series: 'mysql_up{instance="mariadb-0"}'
+        values: '1x2400'
+      - series: 'csi_volumesnapshot_creation_timestamp{namespace="database-system",physicalbackup="mariadb-snapshot",snapshot="s1",ready="true"}'
+        values: '0x2400'
+      - series: 'kube_job_status_completion_time{namespace="database-system",job_name="mariadb-physical-20261211154500"}'
+        values: '0x2400'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="database-system",cronjob="mariadb-daily"}'
+        values: '0x2400'
+    alert_rule_test:
+      - {eval_time: 2h, alertname: MariaDBSnapshotStale, exp_alerts: []}
+      - eval_time: 4h
+        alertname: MariaDBSnapshotStale
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: 'No MariaDB snapshot in over 3 hours'
+              description: 'Hourly linstor snapshots have stopped. Check `kubectl -n database-system get physicalbackup mariadb-snapshot` and `get volumesnapshots`.'
+      - eval_time: 40h
+        alertname: MariaDBPhysicalBackupStale
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: 'No successful MariaDB physical backup in over 36 hours'
+              description: 'The nightly mariadb-backup to MinIO is failing. Check the latest mariadb-physical Job logs.'
+      - eval_time: 40h
+        alertname: MariaDBLogicalBackupStale
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: 'No successful MariaDB logical dump in over 36 hours'
+              description: 'The nightly mariadb-dump to MinIO is failing. Check the latest mariadb-daily Job logs.'
+
+  # Fresh install where nothing ever succeeds, and the exporter never scraped.
+  # Unready snapshots don't count.
+  - interval: 1m
+    input_series:
+      - series: 'csi_volumesnapshot_creation_timestamp{namespace="database-system",physicalbackup="mariadb-snapshot",snapshot="s1",ready="false"}'
+        values: '0+60x1700'
+    alert_rule_test:
+      - {eval_time: 2h, alertname: MariaDBNeverSnapshotted, exp_alerts: []}
+      - eval_time: 4h
+        alertname: MariaDBNeverSnapshotted
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: database-system, physicalbackup: mariadb-snapshot, ready: "true"}
+            exp_annotations:
+              summary: 'MariaDB has no ready snapshot'
+              description: 'Either snapshots have never succeeded or the csi_volumesnapshot metric is missing from kube-state-metrics.'
+      - eval_time: 27h
+        alertname: MariaDBNeverPhysicallyBackedUp
+        exp_alerts:
+          - exp_labels: {severity: critical, namespace: database-system}
+            exp_annotations:
+              summary: 'MariaDB has no successful physical backup'
+              description: 'No completed mariadb-physical Job exists, so there is no off-node whole-instance restore point.'
+      - eval_time: 1h
+        alertname: MariaDBMetricsMissing
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: 'No MariaDB exporter metrics are being scraped'
+              description: 'Every MariaDB instance alert is blind while this fires. Check the mariadb-metrics Deployment and ServiceMonitor in database-system.'

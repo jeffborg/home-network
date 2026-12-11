@@ -1,0 +1,15 @@
+---
+# Consumers: add a db-<app>.yaml holding that app's Database, User and Grant,
+# plus a mariadb-user-<app> password Secret. The app keeps a SOPS copy of the
+# password in its own namespace (Secrets don't cross namespaces). Set
+# `cleanupPolicy: Skip` on the Database so removing it never drops the data, and
+# raise the User's maxUserConnections (default 10) if the app pools connections.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - secret-root.sops.yaml
+  - mariadb.yaml
+  - backup.yaml
+  - middleware-authelia.yaml
+  - sablier-middleware.yaml
+  - phpmyadmin.yaml

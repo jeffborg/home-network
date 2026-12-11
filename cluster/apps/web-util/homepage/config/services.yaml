@@ -35,6 +35,10 @@
         href: https://postgres.${BASE_DOMAIN}
         description: Shared Postgres admin console (Authelia)
         icon: mdi-elephant
+    - phpMyAdmin:
+        href: https://phpmyadmin.${EXTERNAL_DOMAIN}
+        description: Shared MariaDB admin console (Authelia)
+        icon: mdi-database-cog
     - Traefik:
         href: https://traefik.${BASE_DOMAIN}
         description: Routers and services (Authelia)

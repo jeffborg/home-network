@@ -44,3 +44,5 @@ resources:
   - pooler.yaml
   - databases.yaml
   - pgadmin
+  # Shared MariaDB, for apps that need MySQL. See mariadb/.
+  - mariadb

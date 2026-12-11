@@ -1,0 +1,36 @@
+---
+# mariadb-operator CRDs. Keep the tag on the operator chart version in
+# cluster/core/database-system/mariadb-operator.yaml.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: mariadb-operator-source
+  namespace: flux-system
+spec:
+  interval: 24h
+  # renovate: datasource=github-releases
+  url: https://github.com/mariadb-operator/mariadb-operator.git
+  ref:
+    tag: 26.10.2
+  ignore: |
+    /*
+    !/config/crd/
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: mariadb-operator-crds
+  namespace: flux-system
+spec:
+  interval: 15m
+  # Pruning these would delete every MariaDB, Database, User and Grant.
+  prune: false
+  wait: true
+  timeout: 5m
+  path: ./config/crd
+  sourceRef:
+    kind: GitRepository
+    name: mariadb-operator-source
+  commonMetadata:
+    annotations:
+      kustomize.toolkit.fluxcd.io/prune: disabled

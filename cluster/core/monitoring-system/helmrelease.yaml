@@ -555,6 +555,11 @@ spec:
             resources:
               - etcdsnapshotfiles
             verbs: ["list", "watch"]
+          - apiGroups:
+              - snapshot.storage.k8s.io
+            resources:
+              - volumesnapshots
+            verbs: ["list", "watch"]
       customResourceState:
         enabled: true
         # Upstream's example pairs this with `collectors: []` and
@@ -784,3 +789,23 @@ spec:
                       node: [spec, nodeName]
                       storage: [metadata, labels, etcd.k3s.cattle.io/snapshot-storage-node]
                       ready: [status, readyToUse]
+              # CSI VolumeSnapshots (linstor); value is the creation time, so rules
+              # can find the newest ready snapshot per PVC or owning backup.
+              - groupVersionKind:
+                  group: snapshot.storage.k8s.io
+                  version: v1
+                  kind: VolumeSnapshot
+                metricNamePrefix: csi
+                metrics:
+                  - name: "volumesnapshot_creation_timestamp"
+                    help: "Creation time of a CSI VolumeSnapshot."
+                    each:
+                      type: Gauge
+                      gauge:
+                        path: [status, creationTime]
+                    labelsFromPath:
+                      namespace: [metadata, namespace]
+                      snapshot: [metadata, name]
+                      pvc: [spec, source, persistentVolumeClaimName]
+                      ready: [status, readyToUse]
+                      physicalbackup: [metadata, labels, physicalbackup.k8s.mariadb.com/name]

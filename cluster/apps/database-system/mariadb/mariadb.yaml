@@ -1,0 +1,35 @@
+---
+# The shared MariaDB, for apps that need MySQL rather than Postgres. Consumers
+# are added in databases.yaml. ClusterIP only, like the shared Postgres.
+apiVersion: k8s.mariadb.com/v1alpha1
+kind: MariaDB
+metadata:
+  name: mariadb
+  namespace: database-system
+spec:
+  # LTS line, and the operator's own default.
+  image: mariadb:12.3.4
+  rootPasswordSecretKeyRef:
+    name: mariadb-root
+    key: password
+  # Immutable. Setting it also loads the timezone tables, which MythTV needs.
+  timeZone: UTC
+  # Replicated by DRBD, so a single instance still survives losing its node.
+  storage:
+    size: 5Gi
+    storageClassName: linstor-r3
+    resizeInUseVolumes: true
+  myCnf: |
+    [mariadb]
+    skip-name-resolve
+    innodb_buffer_pool_size=512M
+  nodeSelector:
+    node-class: faster
+  resources:
+    requests:
+      cpu: 50m
+      memory: 768Mi
+    limits:
+      memory: 2Gi
+  metrics:
+    enabled: true
