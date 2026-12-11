@@ -31,7 +31,6 @@ spec:
 
         # Without this a dead exporter reads as healthy DRBD. Fewer healthy
         # satellite targets than nodes (every node runs one), or no controller.
-        # TODO: confirm the live job labels (taken from the upstream rules).
         - alert: PiraeusExportersNotHealthy
           expr: |
             count(up{job=~".*/linstor-satellite"} == 1) < count(kube_node_info)
