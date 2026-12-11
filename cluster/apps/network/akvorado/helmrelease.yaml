@@ -100,8 +100,8 @@ spec:
               limits:
                 memory: 1Gi
       orchestrator:
-        # Reloader reads Deployment annotations, not pod ones. Every Akvorado
-        # component fetches its config from the orchestrator at startup.
+        # Every Akvorado component fetches its config from the orchestrator at
+        # startup; scoped here so ClickHouse and Kafka don't bounce with it.
         annotations: &reload
           configmap.reloader.stakater.com/reload: akvorado-config
           secret.reloader.stakater.com/reload: akvorado-networks
