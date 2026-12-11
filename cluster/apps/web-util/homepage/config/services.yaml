@@ -166,6 +166,10 @@
         href: https://uisp.${BASE_DOMAIN}
         description: Airmax links
         icon: mdi-radio-tower
+    - Akvorado:
+        href: https://akvorado.${EXTERNAL_DOMAIN}
+        description: NetFlow analysis
+        icon: mdi-chart-sankey
     - netboot.xyz:
         href: https://netboot.${BASE_DOMAIN}
         description: PXE boot menus

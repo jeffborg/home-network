@@ -1,0 +1,319 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: akvorado
+  namespace: network
+spec:
+  interval: 10m
+  chart:
+    spec:
+      # renovate: registryUrl=https://bjw-s-labs.github.io/helm-charts
+      chart: app-template
+      version: 5.4.0
+      sourceRef:
+        kind: HelmRepository
+        name: bjw-s
+        namespace: flux-system
+      interval: 10m
+  values:
+    global:
+      alwaysAppendIdentifierToResourceName: true
+    defaultPodOptions:
+      annotations:
+        # Every component fetches its config from the orchestrator at startup.
+        configmap.reloader.stakater.com/reload: akvorado-config
+    controllers:
+      clickhouse:
+        strategy: Recreate
+        pod:
+          # ClickHouse 26.6+ needs AVX2; local-lvm already rules out node2.
+          nodeSelector:
+            feature.node.kubernetes.io/custom-avx2: 'true'
+        containers:
+          app:
+            image:
+              repository: clickhouse/clickhouse-server
+              tag: 26.8.62.8
+            env:
+              CLICKHOUSE_INIT_TIMEOUT: "60"
+              CLICKHOUSE_SKIP_USER_SETUP: "1"
+            securityContext:
+              capabilities:
+                add: [SYS_NICE]
+            probes:
+              liveness: &chprobe
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /ping
+                    port: 8123
+                  periodSeconds: 20
+              readiness: *chprobe
+            resources:
+              requests:
+                cpu: 100m
+                memory: 1Gi
+              limits:
+                memory: 2Gi
+      kafka:
+        strategy: Recreate
+        pod:
+          securityContext:
+            fsGroup: 1000
+            fsGroupChangePolicy: OnRootMismatch
+        containers:
+          app:
+            image:
+              repository: apache/kafka
+              tag: 4.3.2
+            env:
+              KAFKA_NODE_ID: "1"
+              KAFKA_PROCESS_ROLES: controller,broker
+              KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+              KAFKA_LISTENERS: CLIENT://:9092,CONTROLLER://:9093
+              KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CLIENT:PLAINTEXT,CONTROLLER:PLAINTEXT
+              KAFKA_ADVERTISED_LISTENERS: CLIENT://akvorado-kafka:9092
+              KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+              KAFKA_INTER_BROKER_LISTENER_NAME: CLIENT
+              KAFKA_DELETE_TOPIC_ENABLE: "true"
+              KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+              KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+              KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+              KAFKA_SHARE_COORDINATOR_STATE_TOPIC_REPLICATION_FACTOR: "1"
+              KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: "1"
+              # Subdirectory: Kafka chokes on the volume's lost+found.
+              KAFKA_LOG_DIRS: /var/lib/kafka/data/logs
+              KAFKA_HEAP_OPTS: -Xms512m -Xmx512m
+            probes:
+              liveness: &kafkaprobe
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 9092
+                  periodSeconds: 20
+              readiness: *kafkaprobe
+            resources:
+              requests:
+                cpu: 50m
+                memory: 768Mi
+              limits:
+                memory: 1Gi
+      orchestrator:
+        containers:
+          app:
+            image:
+              repository: quay.io/akvorado/akvorado
+              tag: 2026.12.0
+            args: [orchestrator, /etc/akvorado/akvorado.yaml]
+            probes:
+              liveness: &akvprobe
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command: [/usr/local/bin/akvorado, healthcheck]
+                  periodSeconds: 20
+                  timeoutSeconds: 5
+              readiness: *akvprobe
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 256Mi
+      console:
+        containers:
+          app:
+            image:
+              repository: quay.io/akvorado/akvorado
+              tag: 2026.12.0
+            args: [console, http://akvorado-orchestrator:8080]
+            probes:
+              liveness: *akvprobe
+              readiness: *akvprobe
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 256Mi
+      inlet:
+        containers:
+          app:
+            image:
+              repository: quay.io/akvorado/akvorado
+              tag: 2026.12.0
+            args: [inlet, http://akvorado-orchestrator:8080]
+            probes:
+              liveness: *akvprobe
+              readiness: *akvprobe
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 256Mi
+      outlet:
+        containers:
+          app:
+            image:
+              repository: quay.io/akvorado/akvorado
+              tag: 2026.12.0
+            args: [outlet, http://akvorado-orchestrator:8080]
+            probes:
+              liveness: *akvprobe
+              readiness: *akvprobe
+            resources:
+              requests:
+                cpu: 20m
+                memory: 128Mi
+              limits:
+                memory: 512Mi
+          geoip:
+            image:
+              repository: quay.io/akvorado/ipinfo-geoipupdate
+              tag: latest@sha256:c5142d58f822a622c3ef29da7eb2080945c93bf1d12bf41ed683a051859eef9a
+            env:
+              # Akvorado's shared free-tier token, as in its upstream compose.
+              IPINFO_TOKEN: a2632ea59736c7
+              IPINFO_DATABASES: country asn
+              UPDATE_FREQUENCY: 48h
+            resources:
+              requests:
+                cpu: 5m
+                memory: 16Mi
+              limits:
+                memory: 64Mi
+    service:
+      clickhouse:
+        controller: clickhouse
+        ports:
+          native:
+            port: 9000
+          http:
+            port: 8123
+      kafka:
+        controller: kafka
+        ports:
+          kafka:
+            port: 9092
+      orchestrator:
+        controller: orchestrator
+        ports:
+          http:
+            port: 8080
+      console:
+        controller: console
+        ports:
+          http:
+            port: 8080
+      inlet:
+        controller: inlet
+        type: LoadBalancer
+        # Local keeps the exporter's source address, which identifies it.
+        externalTrafficPolicy: Local
+        annotations:
+          external-dns.kubernetes.io/hostname: netflow.${BASE_DOMAIN}
+        ports:
+          netflow:
+            port: 2055
+            protocol: UDP
+          ipfix:
+            port: 4739
+            protocol: UDP
+      outlet:
+        controller: outlet
+        ports:
+          http:
+            port: 8080
+    route:
+      internal:
+        hostnames:
+          - akvorado.${EXTERNAL_DOMAIN}
+        parentRefs:
+          - name: internal
+            namespace: network-system
+            sectionName: websecure
+        rules:
+          - matches:
+              - path:
+                  type: PathPrefix
+                  value: /
+            filters:
+              - type: ExtensionRef
+                extensionRef:
+                  group: traefik.io
+                  kind: Middleware
+                  name: authelia-forwardauth
+            backendRefs:
+              - identifier: console
+                port: 8080
+      internal-http-redirect:
+        hostnames:
+          - akvorado.${EXTERNAL_DOMAIN}
+        parentRefs:
+          - name: internal
+            namespace: network-system
+            sectionName: web
+        rules:
+          - filters:
+              - type: RequestRedirect
+                requestRedirect:
+                  scheme: https
+                  statusCode: 301
+    persistence:
+      # Flow history is disposable: node-local, no replicas, no backup.
+      clickhouse:
+        storageClass: local-lvm
+        accessMode: ReadWriteOnce
+        size: 10Gi
+        advancedMounts:
+          clickhouse:
+            app:
+              - path: /var/lib/clickhouse
+      kafka:
+        storageClass: local-lvm
+        accessMode: ReadWriteOnce
+        size: 1Gi
+        advancedMounts:
+          kafka:
+            app:
+              - path: /var/lib/kafka/data
+      config:
+        type: configMap
+        name: akvorado-config
+        advancedMounts:
+          orchestrator:
+            app:
+              - path: /etc/akvorado
+                readOnly: true
+      clickhouse-config:
+        type: configMap
+        name: akvorado-clickhouse-config
+        advancedMounts:
+          clickhouse:
+            app:
+              - path: /etc/clickhouse-server/config.d/akvorado.xml
+                subPath: clickhouse-server.xml
+                readOnly: true
+      run:
+        type: emptyDir
+        advancedMounts:
+          outlet:
+            app:
+              - path: /run/akvorado
+          console:
+            app:
+              - path: /run/akvorado
+      geoip:
+        type: emptyDir
+        advancedMounts:
+          outlet:
+            app:
+              - path: /usr/share/GeoIP
+                readOnly: true
+            geoip:
+              - path: /data

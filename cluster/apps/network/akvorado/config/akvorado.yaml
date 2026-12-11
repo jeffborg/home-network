@@ -1,0 +1,28 @@
+---
+kafka:
+  topic: flows
+  brokers:
+    - akvorado-kafka:9092
+  topic-configuration:
+    num-partitions: 1
+    replication-factor: 1
+    config-entries:
+      # Only a buffer in front of ClickHouse; capped to fit the 1Gi volume.
+      segment.bytes: 67108864
+      segment.ms: 3600000
+      retention.ms: 21600000
+      retention.bytes: 536870912
+      cleanup.policy: delete
+      compression.type: producer
+
+clickhousedb:
+  servers:
+    - akvorado-clickhouse:9000
+
+clickhouse:
+  orchestrator-url: http://akvorado-orchestrator:8080
+  prometheus-endpoint: /metrics
+
+inlet: !include "inlet.yaml"
+outlet: !include "outlet.yaml"
+console: !include "console.yaml"
