@@ -13,3 +13,6 @@ resources:
   - middleware-authelia.yaml
   - sablier-middleware.yaml
   - phpmyadmin.yaml
+  # Consumers
+  - secret-user-mythtv.sops.yaml
+  - db-mythtv.yaml

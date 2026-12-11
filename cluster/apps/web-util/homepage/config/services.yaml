@@ -149,6 +149,10 @@
         href: https://tvheadend.${BASE_DOMAIN}
         description: DVB tuners
         icon: mdi-satellite-uplink
+    - MythTV:
+        href: https://mythtv.${EXTERNAL_DOMAIN}
+        description: DVR backend (Authelia)
+        icon: mdi-television-classic
     - EPG:
         href: https://epg.${BASE_DOMAIN}/guide.xml
         description: Guide XML

@@ -1,0 +1,182 @@
+---
+# MythTV backend, moved off the NAS jail (v30) onto the cluster (v36).
+# Database is database-system/mariadb; recordings stay on the NAS over NFS.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: mythtv
+  namespace: media
+spec:
+  chart:
+    spec:
+      # renovate: registryUrl=https://bjw-s-labs.github.io/helm-charts
+      chart: app-template
+      version: 5.3.0
+      sourceRef:
+        kind: HelmRepository
+        name: bjw-s
+        namespace: flux-system
+  install:
+    timeout: 10m
+  interval: 15m
+  values:
+    controllers:
+      mythtv:
+        type: deployment
+        strategy: Recreate
+        # 0 until the jail's dump is restored: v36 writes a fresh schema into an
+        # empty mythconverg on start, which the v30 restore would then trip over.
+        replicas: 0
+        pod:
+          annotations:
+            backup.velero.io/backup-volumes: home
+            # On the HDHomeRuns' subnet: the HDHR3-DT only streams UDP to the
+            # address the backend reports, which a pod IP can't receive.
+            k8s.v1.cni.cncf.io/networks: |
+              [{
+                "name": "macvlan-server-static",
+                "namespace": "network-system",
+                "ips": ["192.168.10.188/24"]
+              }]
+          # Settings rows are keyed by hostname, so keep the jail's.
+          hostname: mythbackend
+          nodeSelector:
+            # Image is published amd64-only.
+            kubernetes.io/arch: amd64
+          # Owner of the existing recordings on the NAS (the jail's mythtv user);
+          # the export squashes root, so only this uid can write there.
+          securityContext:
+            runAsUser: 119
+            runAsGroup: 119
+            fsGroup: 119
+            fsGroupChangePolicy: OnRootMismatch
+        initContainers:
+          # Points the restored database at this pod; see configmap.yaml.
+          host-settings:
+            image: &image
+              repository: instantlinux/mythtv-backend
+              tag: 36.0-fixes.202612030050.c413f61264
+              pullPolicy: IfNotPresent
+            command: ["/bin/bash", "/scripts/host-settings.sh"]
+            env: &env
+              TZ: Australia/Sydney
+              # uid 119 has no passwd entry in the image.
+              HOME: /home/mythtv
+              MYTHCONFDIR: /home/mythtv/.mythtv
+              DBSERVER: mariadb.database-system.svc.cluster.local
+              DBNAME: mythconverg
+              LOCALHOSTNAME: mythbackend
+              # The macvlan address above; frontends connect to it directly.
+              MYTHTV_ADDR: 192.168.10.188
+            envFrom: &envFrom
+              - secretRef:
+                  name: mythtv-db
+        containers:
+          mythtv:
+            image: *image
+            # The image entrypoint writes /etc/mythtv, which only its own uid can.
+            command: ["/bin/bash", "/scripts/start.sh"]
+            env: *env
+            envFrom: *envFrom
+            ports:
+              - name: control
+                containerPort: 6543
+              - name: http
+                containerPort: 6544
+            probes:
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 6544
+                  periodSeconds: 20
+                  failureThreshold: 5
+              readiness: *probe
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 6544
+                  periodSeconds: 10
+                  # The first start runs the v30 -> v36 schema upgrade.
+                  failureThreshold: 90
+            resources:
+              requests:
+                cpu: 500m
+                memory: 512Mi
+              limits:
+                memory: 2Gi
+
+    service:
+      mythtv:
+        controller: mythtv
+        ports:
+          http:
+            port: 6544
+            primary: true
+          control:
+            port: 6543
+
+    route:
+      internal:
+        hostnames:
+          - mythtv.${EXTERNAL_DOMAIN}
+        parentRefs:
+          - name: internal
+            namespace: network-system
+            sectionName: websecure
+        rules:
+          - matches:
+              - path:
+                  type: PathPrefix
+                  value: /
+            filters:
+              # The v36 web app ships with its setup wizard unauthenticated.
+              - type: ExtensionRef
+                extensionRef:
+                  group: traefik.io
+                  kind: Middleware
+                  name: authelia-forwardauth
+            backendRefs:
+              - identifier: mythtv
+                port: 6544
+      internal-http-redirect:
+        hostnames:
+          - mythtv.${EXTERNAL_DOMAIN}
+        parentRefs:
+          - name: internal
+            namespace: network-system
+            sectionName: web
+        rules:
+          - filters:
+              - type: RequestRedirect
+                requestRedirect:
+                  scheme: https
+                  statusCode: 301
+
+    persistence:
+      # ~/.mythtv: logs, cache, artwork. Config itself is in the database.
+      home:
+        type: persistentVolumeClaim
+        storageClass: longhorn
+        accessMode: ReadWriteOnce
+        size: 1Gi
+        retain: true
+        globalMounts:
+          - path: /home/mythtv
+      # Mounted at the jail's path so the storagegroup rows need no rewrite.
+      recordings:
+        type: nfs
+        server: nas.home
+        path: /mnt/tank/mythtv/recordings
+        globalMounts:
+          - path: /var/lib/mythtv/recordings
+      scripts:
+        type: configMap
+        name: mythtv-scripts
+        defaultMode: 0755
+        globalMounts:
+          - path: /scripts
+            readOnly: true
