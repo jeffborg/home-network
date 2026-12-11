@@ -76,6 +76,10 @@ spec:
         # which is the accepted trade for this class of data.
         storageClass: local-lvm
         size: 30Gi
+        # Chart default is Delete: scaling to 0 deleted storage-loki-0 during the
+        # node2 -> node3 move, saved only by the PV happening to be Retain.
+        whenScaled: Retain
+        whenDeleted: Retain
       resources:
         requests:
           cpu: 100m
