@@ -1,16 +1,18 @@
 <clickhouse>
- <!-- Don't keep system logs forever -->
- <asynchronous_metric_log><ttl>event_date + INTERVAL 30 DAY DELETE</ttl></asynchronous_metric_log>
- <metric_log><ttl>event_date + INTERVAL 30 DAY DELETE</ttl></metric_log>
- <part_log><ttl>event_date + INTERVAL 30 DAY DELETE</ttl></part_log>
- <text_log><ttl>event_date + INTERVAL 30 DAY DELETE</ttl></text_log>
- <query_log><ttl>event_date + INTERVAL 30 DAY DELETE</ttl></query_log>
- <query_thread_log><ttl>event_date + INTERVAL 30 DAY DELETE</ttl></query_thread_log>
- <query_metric_log><ttl>event_date + INTERVAL 30 DAY DELETE</ttl></query_metric_log>
- <query_views_log><ttl>event_date + INTERVAL 30 DAY DELETE</ttl></query_views_log>
- <trace_log><ttl>event_date + INTERVAL 30 DAY DELETE</ttl></trace_log>
- <error_log><ttl>event_date + INTERVAL 30 DAY DELETE</ttl></error_log>
- <latency_log><ttl>event_date + INTERVAL 30 DAY DELETE</ttl></latency_log>
+ <!-- System logs: the upstream 30-day TTLs were ~10GB here, the whole volume.
+      text_log duplicates stdout; trace_log/processors_profile_log are profilers. -->
+ <text_log remove="1"/>
+ <trace_log remove="1"/>
+ <processors_profile_log remove="1"/>
+ <asynchronous_metric_log><ttl>event_date + INTERVAL 3 DAY DELETE</ttl></asynchronous_metric_log>
+ <metric_log><ttl>event_date + INTERVAL 3 DAY DELETE</ttl></metric_log>
+ <part_log><ttl>event_date + INTERVAL 3 DAY DELETE</ttl></part_log>
+ <query_log><ttl>event_date + INTERVAL 3 DAY DELETE</ttl></query_log>
+ <query_thread_log><ttl>event_date + INTERVAL 3 DAY DELETE</ttl></query_thread_log>
+ <query_metric_log><ttl>event_date + INTERVAL 3 DAY DELETE</ttl></query_metric_log>
+ <query_views_log><ttl>event_date + INTERVAL 3 DAY DELETE</ttl></query_views_log>
+ <error_log><ttl>event_date + INTERVAL 3 DAY DELETE</ttl></error_log>
+ <latency_log><ttl>event_date + INTERVAL 3 DAY DELETE</ttl></latency_log>
  <!-- Sized for a 2Gi limit, not a dedicated host -->
  <mark_cache_size>268435456</mark_cache_size>
  <prometheus>
