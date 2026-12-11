@@ -134,6 +134,14 @@ spec:
                 - feature: rule.matched
                   matchExpressions:
                     intel-gpu-pre-gen9: {op: DoesNotExist}
+            # ClickHouse 26.6+ needs AVX2 on amd64 (Akvorado's flow store).
+            - name: "avx2"
+              labels:
+                feature.node.kubernetes.io/custom-avx2: 'true'
+              matchFeatures:
+                - feature: cpu.cpuid
+                  matchExpressions:
+                    AVX2: {op: Exists}
             - name: "vlan18"
               labels:
                 feature.node.kubernetes.io/custom-vlan18: 'true'
