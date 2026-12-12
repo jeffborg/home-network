@@ -157,7 +157,7 @@ spec:
       # ~/.mythtv: logs, cache, artwork. Config itself is in the database.
       home:
         type: persistentVolumeClaim
-        storageClass: longhorn
+        storageClass: linstor-r3
         accessMode: ReadWriteOnce
         size: 1Gi
         retain: true
