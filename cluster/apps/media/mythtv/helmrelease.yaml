@@ -24,9 +24,6 @@ spec:
       mythtv:
         type: deployment
         strategy: Recreate
-        # 0 until the jail's dump is restored: v36 writes a fresh schema into an
-        # empty mythconverg on start, which the v30 restore would then trip over.
-        replicas: 0
         pod:
           annotations:
             backup.velero.io/backup-volumes: home
@@ -166,13 +163,15 @@ spec:
         retain: true
         globalMounts:
           - path: /home/mythtv
-      # Mounted at the jail's path so the storagegroup rows need no rewrite.
-      recordings:
+      # The whole tank/mythtv dataset at the jail's path: all ten storage groups
+      # (recordings, livetv, videos, artwork...) live under it, so the
+      # storagegroup rows need no rewrite.
+      data:
         type: nfs
         server: nas.home
-        path: /mnt/tank/mythtv/recordings
+        path: /mnt/tank/mythtv
         globalMounts:
-          - path: /var/lib/mythtv/recordings
+          - path: /var/lib/mythtv
       scripts:
         type: configMap
         name: mythtv-scripts
