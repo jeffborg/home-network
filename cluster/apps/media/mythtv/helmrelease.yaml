@@ -29,11 +29,12 @@ spec:
             backup.velero.io/backup-volumes: home
             # On the HDHomeRuns' subnet: the HDHR3-DT only streams UDP to the
             # address the backend reports, which a pod IP can't receive.
+            # .1 is the jail's old address, kept so existing clients work unchanged.
             k8s.v1.cni.cncf.io/networks: |
               [{
                 "name": "macvlan-server-static",
                 "namespace": "network-system",
-                "ips": ["192.168.10.188/24"]
+                "ips": ["192.168.10.188/24", "192.168.10.1/24"]
               }]
           # Settings rows are keyed by hostname, so keep the jail's.
           hostname: mythbackend
