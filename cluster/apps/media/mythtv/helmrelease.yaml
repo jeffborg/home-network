@@ -135,7 +135,7 @@ spec:
                 extensionRef:
                   group: traefik.io
                   kind: Middleware
-                  name: authelia-forwardauth
+                  name: mythtv-authelia
             backendRefs:
               - identifier: mythtv
                 port: 6544
