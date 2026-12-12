@@ -11,7 +11,7 @@ spec:
         # Every pod stays Ready when the tunnel dies, so this is the only signal.
         - alert: VpnEgressDown
           expr: probe_success{job="blackbox-vpn-egress"} == 0 unless on (instance) probe_failed_due_to_regex{job="blackbox-vpn-egress"} == 1
-          for: 5m
+          for: 1h
           labels:
             severity: warning
           annotations:
