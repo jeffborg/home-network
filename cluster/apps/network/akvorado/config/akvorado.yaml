@@ -1,4 +1,16 @@
 ---
+# Extra fields UniFi exports. MACs give a stable per-device key across rotating
+# IPv6 addresses; kept to the raw table so the rollups stay small.
+schema:
+  enabled:
+    - SrcMAC
+    - DstMAC
+    - SrcVlan
+    - TCPFlags
+  main-table-only:
+    - SrcMAC
+    - DstMAC
+
 kafka:
   topic: flows
   brokers:
