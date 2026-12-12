@@ -110,6 +110,11 @@ spec:
     service:
       mythtv:
         controller: mythtv
+        # Internal DNS name for frontends, pointed at the macvlan address rather
+        # than this ClusterIP (the target annotation wins over the Service type).
+        annotations:
+          external-dns.kubernetes.io/hostname: mythbackend.${BASE_DOMAIN}
+          external-dns.kubernetes.io/target: 192.168.10.188
         ports:
           http:
             port: 6544
