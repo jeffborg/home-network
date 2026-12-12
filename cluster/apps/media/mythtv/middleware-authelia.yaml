@@ -1,0 +1,25 @@
+---
+# Authelia for MythTV only. The v36 web app sends its own session token as
+# `Authorization` on every API call; Authelia reads any Authorization header as
+# Basic credentials and answers 401 Basic, which pops a browser login. Forward
+# only what Authelia needs, so it decides on its session cookie alone and the
+# token still reaches MythTV.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: mythtv-authelia
+  namespace: media
+spec:
+  forwardAuth:
+    address: http://authelia.auth-system.svc.cluster.local/api/authz/forward-auth
+    trustForwardHeader: true
+    authRequestHeaders:
+      - Cookie
+      - Accept
+      - User-Agent
+      - X-Requested-With
+    authResponseHeaders:
+      - Remote-User
+      - Remote-Groups
+      - Remote-Email
+      - Remote-Name
