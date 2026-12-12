@@ -62,7 +62,7 @@ data:
     #!/bin/bash
     set -euo pipefail
     guide=/home/mythtv/guide.xml
-    curl -fsS --max-time 120 -o "$guide.tmp" http://epg.media.svc.cluster.local/guide.xml
+    curl -fsS --max-time 120 -o "$guide.tmp" http://epg-main.media.svc.cluster.local/guide.xml
     mv "$guide.tmp" "$guide"
     sources=$(mariadb -h "$DBSERVER" -u mythtv -p"$DBPASSWORD" "$DBNAME" -N \
       -e "SELECT sourceid FROM videosource")
