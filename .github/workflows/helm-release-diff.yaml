@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Install yq
-        uses: mikefarah/yq@v4.54.3
+        uses: mikefarah/yq@v4.55.1
 
       - name: Check for unknown ${VAR}s
         run: scripts/check-flux-substitution.sh
@@ -39,7 +39,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Install yq
-        uses: mikefarah/yq@v4.54.3
+        uses: mikefarah/yq@v4.55.1
 
       - name: promtool test rules
         run: scripts/test-prometheus-rules.sh
@@ -61,7 +61,7 @@ jobs:
           path: base
 
       - name: Install yq
-        uses: mikefarah/yq@v4.54.3
+        uses: mikefarah/yq@v4.55.1
 
       - name: Install Helm
         uses: azure/setup-helm@v5
