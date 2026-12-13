@@ -99,7 +99,7 @@ spec:
           expr: >-
             smartctl_device_temperature{temperature_type="current"} > 55 unless on (instance, device)
             smartctl_device_temperature{temperature_type="op_limit_max"} unless on (instance, device)
-            smartctl_device{model_name=~"WDC WDS500G2B0A.*"}
+            smartctl_device{model_name=~"WDC WDS500G2B0A.*|Samsung Portable SSD T5"}
           for: 15m
           annotations:
             summary: Device above 55C and publishes no temperature limit
@@ -131,6 +131,31 @@ spec:
           annotations:
             summary: Device at its datasheet operating limit
             description: Device {{ $labels.device }} on {{ $labels.instance }} is above 68C; its datasheet maximum is 70C
+          labels:
+            severity: critical
+        # Samsung T5: ~45C median, 68C peak over the retained month; healthy for years.
+        smartCTLDeviceTemperatureHighT5:
+          enabled: true
+          alert: SmartCTLDeviceTemperatureHighDatasheet
+          expr: >-
+            smartctl_device_temperature{temperature_type="current"} > 70 and on (instance, device)
+            smartctl_device{model_name="Samsung Portable SSD T5"}
+          for: 15m
+          annotations:
+            summary: Samsung T5 above its normal hot-day peak
+            description: Device {{ $labels.device }} on {{ $labels.instance }} has been above 70C for 15m; it normally peaks around 68C
+          labels:
+            severity: warning
+        smartCTLDeviceTemperatureCriticalT5:
+          enabled: true
+          alert: SmartCTLDeviceTemperatureCriticalDatasheet
+          expr: >-
+            smartctl_device_temperature{temperature_type="current"} > 75 and on (instance, device)
+            smartctl_device{model_name="Samsung Portable SSD T5"}
+          for: 5m
+          annotations:
+            summary: Samsung T5 well above its normal peak
+            description: Device {{ $labels.device }} on {{ $labels.instance }} is above 75C
           labels:
             severity: critical
     resources:
