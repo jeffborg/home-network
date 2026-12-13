@@ -31,6 +31,10 @@
         href: https://longhorn.${BASE_DOMAIN}
         description: Volumes and replicas (Authelia)
         icon: mdi-database
+    - LINSTOR:
+        href: https://linstor.${EXTERNAL_DOMAIN}
+        description: DRBD volumes and replicas (Authelia)
+        icon: mdi-database-sync
     - pgAdmin:
         href: https://postgres.${BASE_DOMAIN}
         description: Shared Postgres admin console (Authelia)

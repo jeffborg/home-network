@@ -12,3 +12,4 @@ resources:
   - storageclasses.yaml
   - volumesnapshotclass.yaml
   - monitoring.yaml
+  - gui.yaml
