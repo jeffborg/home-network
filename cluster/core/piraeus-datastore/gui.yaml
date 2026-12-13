@@ -1,0 +1,63 @@
+---
+# LINSTOR GUI, served by the controller at /ui/. Port 3370 is the unauthenticated
+# admin API, so the route sits behind Authelia.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: authelia-forwardauth
+  namespace: piraeus-datastore
+spec:
+  forwardAuth:
+    address: http://authelia.auth-system.svc.cluster.local/api/authz/forward-auth
+    trustForwardHeader: true
+    authResponseHeaders:
+      - Remote-User
+      - Remote-Groups
+      - Remote-Email
+      - Remote-Name
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: linstor
+  namespace: piraeus-datastore
+spec:
+  hostnames:
+    - linstor.${EXTERNAL_DOMAIN}
+  parentRefs:
+    - name: internal
+      namespace: network-system
+      sectionName: websecure
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: authelia-forwardauth
+      backendRefs:
+        - name: linstor-controller
+          port: 3370
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: linstor-http-redirect
+  namespace: piraeus-datastore
+spec:
+  hostnames:
+    - linstor.${EXTERNAL_DOMAIN}
+  parentRefs:
+    - name: internal
+      namespace: network-system
+      sectionName: web
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 301
