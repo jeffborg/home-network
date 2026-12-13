@@ -8,3 +8,4 @@ resources:
   - traefik
   - oauth2-proxy
   - sablier
+  - crowdsec

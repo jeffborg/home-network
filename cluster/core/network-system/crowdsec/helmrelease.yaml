@@ -1,0 +1,60 @@
+---
+# CrowdSec engine: reads traefik-external's access logs from Loki and flags
+# attackers. Detection only for now -- no bouncer, so nothing is blocked yet.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: crowdsec
+  namespace: network-system
+spec:
+  interval: 10m
+  chart:
+    spec:
+      # renovate: registryUrl=https://crowdsecurity.github.io/helm-charts
+      chart: crowdsec
+      version: 0.24.3
+      sourceRef:
+        kind: HelmRepository
+        name: crowdsec
+        namespace: flux-system
+      interval: 10m
+  values:
+    container_runtime: containerd
+    lapi:
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          memory: 256Mi
+      persistentVolume:
+        data:
+          size: 256Mi
+        config:
+          size: 100Mi
+      metrics:
+        serviceMonitor:
+          enabled: true
+    agent:
+      # Logs come from Loki, not node files, so one replica rather than a DaemonSet.
+      isDeployment: true
+      hostVarLog: false
+      acquisition: []
+      additionalAcquisition:
+        - source: loki
+          url: http://loki.monitoring-system.svc.cluster.local:3100
+          query: '{namespace="network-system", container="traefik-external"}'
+          labels:
+            type: traefik
+      env:
+        - name: COLLECTIONS
+          value: crowdsecurity/traefik
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          memory: 256Mi
+      metrics:
+        serviceMonitor:
+          enabled: true
