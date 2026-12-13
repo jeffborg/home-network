@@ -105,7 +105,9 @@ jobs:
                   doc = doc.strip()
                   if not doc:
                       continue
-                  if "kind: HelmRepository" in doc:
+                  # Top-level kind only: a HelmRelease's sourceRef also says
+                  # `kind: HelmRepository`, and its name/url would be misread.
+                  if "kind: HelmRepository" in doc.splitlines():
                       name = None
                       url = None
                       for line in doc.splitlines():
