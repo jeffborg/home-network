@@ -106,6 +106,18 @@ configMapGenerator:
   - name: grafana-dashboard-longhorn
     files:
       - dashboards/longhorn.json
+  - name: grafana-dashboard-crowdsec-overview
+    files:
+      - dashboards/crowdsec-overview.json
+  - name: grafana-dashboard-crowdsec-details
+    files:
+      - dashboards/crowdsec-details.json
+  - name: grafana-dashboard-crowdsec-lapi
+    files:
+      - dashboards/crowdsec-lapi.json
+  - name: grafana-dashboard-crowdsec-insight
+    files:
+      - dashboards/crowdsec-insight.json
   - name: grafana-dashboard-evcc
     files:
       - dashboards/evcc.json
