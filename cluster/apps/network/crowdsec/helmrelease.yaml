@@ -1,6 +1,6 @@
 ---
 # CrowdSec engine: reads traefik-external's access logs from Loki and flags
-# attackers. Detection only for now -- no bouncer, so nothing is blocked yet.
+# attackers; traefik-external's bouncer plugin enforces the decisions.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -49,6 +49,12 @@ spec:
             secretKeyRef:
               name: crowdsec-db
               key: password
+        # Registers the traefik-external bouncer.
+        - name: BOUNCER_KEY_traefik
+          valueFrom:
+            secretKeyRef:
+              name: crowdsec-bouncer-key
+              key: key
         # The database is Postgres, so the data dir holds no state.
         - name: CROWDSEC_BYPASS_DB_VOLUME_CHECK
           value: "true"

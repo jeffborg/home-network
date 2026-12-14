@@ -325,6 +325,8 @@ spec:
         # it is deliberately too loose to stop a brute force.
         http:
           middlewares:
+            # First, so a banned IP is refused before anything else runs.
+            - network-system-crowdsec-bouncer@kubernetescrd
             - network-system-external-ratelimit@kubernetescrd
             - network-system-external-headers@kubernetescrd
         # tls:
@@ -357,9 +359,20 @@ spec:
     # pilot:
     #   enabled: false
 
+    # Fetched from the plugin registry at startup. If that fails Traefik starts
+    # with plugins disabled and every websecure router errors, so a registry
+    # outage during a restart takes the public hosts down until the next one.
     experimental:
-      plugins: {}
-        # enabled: true
+      plugins:
+        crowdsec-bouncer:
+          # renovate: datasource=github-releases depName=maxlerebourg/crowdsec-bouncer-traefik-plugin
+          moduleName: github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin
+          version: v1.8.4
+
+    volumes:
+      - name: crowdsec-bouncer-key
+        mountPath: /etc/crowdsec-bouncer
+        type: secret
     affinity:
       podAntiAffinity:
         requiredDuringSchedulingIgnoredDuringExecution:
