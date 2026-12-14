@@ -116,8 +116,35 @@ spec:
             disabled: true
       totp:
         issuer: borgs.net
+      # One group per app category, password-only on that category's hosts.
+      # admins skip those rules (not in the groups) and fall to the catch-all,
+      # so they keep 2FA everywhere. Anyone else is denied.
       access_control:
-        default_policy: two_factor
+        default_policy: deny
+        rules:
+          - domain: webflex.${EXTERNAL_DOMAIN}
+            subject: group:webflex
+            policy: one_factor
+          - domain:
+              - sonarr.${EXTERNAL_DOMAIN}
+              - radarr.${EXTERNAL_DOMAIN}
+              - lidarr.${EXTERNAL_DOMAIN}
+            subject: group:media
+            policy: one_factor
+          - domain:
+              - prowlarr.${EXTERNAL_DOMAIN}
+              - jackett.${EXTERNAL_DOMAIN}
+              - sabnzbd.${EXTERNAL_DOMAIN}
+            subject: group:downloads
+            policy: one_factor
+          - domain:
+              - pricebuddy.${EXTERNAL_DOMAIN}
+              - signtools.${EXTERNAL_DOMAIN}
+            subject: group:utilities
+            policy: one_factor
+          - domain_regex: '.*'
+            subject: group:admins
+            policy: two_factor
       # OIDC provider. Each protected app gets its own client and mints its own
       # cookie on its own host, because no cookie can span `.${BASE_DOMAIN}`:
       # a cookie's Domain attribute must contain a period, so `.home` is not a
@@ -147,6 +174,21 @@ spec:
                 - email_verified
                 - preferred_username
                 - name
+          # access_control does not apply to OIDC clients; these do.
+          authorization_policies:
+            admins_only:
+              default_policy: deny
+              rules:
+                - policy: two_factor
+                  subject: group:admins
+            # Grafana maps non-admins to Viewer.
+            dashboards:
+              default_policy: deny
+              rules:
+                - policy: two_factor
+                  subject: group:admins
+                - policy: one_factor
+                  subject: group:dashboards
           clients:
             - client_id: longhorn
               client_name: Longhorn
@@ -155,7 +197,7 @@ spec:
               # Flux's variable substitution would eat the `$pbkdf2$…` prefix.
               client_secret:
                 path: /secrets/authelia-oidc/oidc.client.longhorn.hash
-              authorization_policy: two_factor
+              authorization_policy: admins_only
               redirect_uris:
                 - https://longhorn.${BASE_DOMAIN}/oauth2/callback
               scopes:
@@ -175,7 +217,7 @@ spec:
               public: false
               client_secret:
                 path: /secrets/authelia-oidc/oidc.client.monitoring.hash
-              authorization_policy: two_factor
+              authorization_policy: admins_only
               redirect_uris:
                 - https://prometheus.${BASE_DOMAIN}/oauth2/callback
                 - https://alertmanager.${BASE_DOMAIN}/oauth2/callback
@@ -190,7 +232,7 @@ spec:
               public: false
               client_secret:
                 path: /secrets/authelia-oidc/oidc.client.network-system.hash
-              authorization_policy: two_factor
+              authorization_policy: admins_only
               redirect_uris:
                 - https://traefik.${BASE_DOMAIN}/oauth2/callback
                 - https://traefik-external.${BASE_DOMAIN}/oauth2/callback
@@ -205,7 +247,7 @@ spec:
               public: false
               client_secret:
                 path: /secrets/authelia-oidc/oidc.client.home-automation.hash
-              authorization_policy: two_factor
+              authorization_policy: admins_only
               redirect_uris:
                 - https://config.appdaemon.${BASE_DOMAIN}/oauth2/callback
                 - https://config.esphome.${BASE_DOMAIN}/oauth2/callback
@@ -226,7 +268,7 @@ spec:
               public: false
               client_secret:
                 path: /secrets/authelia-oidc/oidc.client.util-system.hash
-              authorization_policy: two_factor
+              authorization_policy: admins_only
               redirect_uris:
                 - https://headlamp.${BASE_DOMAIN}/oauth2/callback
               scopes:
@@ -243,7 +285,7 @@ spec:
               public: false
               client_secret:
                 path: /secrets/authelia-oidc-flux/oidc.client.flux-system.hash
-              authorization_policy: two_factor
+              authorization_policy: admins_only
               redirect_uris:
                 - https://flux.${BASE_DOMAIN}/oauth2/callback
               scopes:
@@ -262,7 +304,7 @@ spec:
               public: false
               client_secret:
                 path: /secrets/authelia-oidc-pgweb/oidc.client.database-system.hash
-              authorization_policy: two_factor
+              authorization_policy: admins_only
               redirect_uris:
                 - https://postgres.${BASE_DOMAIN}/oauth2/callback
               scopes:
@@ -277,7 +319,7 @@ spec:
               public: false
               client_secret:
                 path: /secrets/authelia-oidc/oidc.client.grafana.hash
-              authorization_policy: two_factor
+              authorization_policy: dashboards
               redirect_uris:
                 - https://grafana.${BASE_DOMAIN}/login/generic_oauth
               scopes:
@@ -294,7 +336,7 @@ spec:
               public: false
               client_secret:
                 path: /secrets/authelia-oidc-teslamate-grafana/oidc.client.teslamate-grafana.hash
-              authorization_policy: two_factor
+              authorization_policy: dashboards
               redirect_uris:
                 - https://teslamate-grafana.${BASE_DOMAIN}/login/generic_oauth
               scopes:
@@ -308,7 +350,7 @@ spec:
               public: false
               client_secret:
                 path: /secrets/authelia-oidc/oidc.client.network.hash
-              authorization_policy: two_factor
+              authorization_policy: admins_only
               redirect_uris:
                 - https://code.netboot.${BASE_DOMAIN}/oauth2/callback
               scopes:
