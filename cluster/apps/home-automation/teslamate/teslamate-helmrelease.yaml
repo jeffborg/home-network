@@ -57,9 +57,8 @@ spec:
               DATABASE_PASS:
                 valueFrom:
                   secretKeyRef:
-                    # Deliberately NOT the existing `teslamate` secret: that one still
-                    # holds the old instance's password, and during the cutover both are
-                    # live. Keeping them separate keeps rollback unambiguous.
+                    # Not the `teslamate` secret, whose password keys belonged to the
+                    # removed bitnami instance.
                     name: teslamate-pgsql
                     key: password
               DATABASE_NAME: teslamate
