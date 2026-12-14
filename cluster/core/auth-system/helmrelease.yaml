@@ -49,6 +49,11 @@ spec:
         # Its own Secret because authelia-oidc.sops.yaml cannot be edited
         # without decrypting it. Mounts at /secrets/<this name>/.
         authelia-oidc-teslamate-grafana: {}
+        # LDAP bind password only; the Secret is LLDAP's.
+        lldap-secrets:
+          items:
+            - key: authelia-password
+              path: authelia-password
     persistence:
       enabled: true
       storageClass: longhorn
@@ -88,11 +93,18 @@ spec:
         buffers:
           read: 16384
           write: 16384
+      # Users and groups live in LLDAP (cluster/apps/auth-system/lldap). The
+      # old users_database.yml stays on the PVC as a rollback path.
       authentication_backend:
-        file:
+        ldap:
           enabled: true
-          path: /config/users_database.yml
-          watch: true
+          implementation: lldap
+          address: ldap://lldap.auth-system.svc.cluster.local:3890
+          base_dn: dc=borgs,dc=net
+          user: uid=authelia,ou=people,dc=borgs,dc=net
+          password:
+            secret_name: lldap-secrets
+            path: authelia-password
       storage:
         local:
           enabled: true
