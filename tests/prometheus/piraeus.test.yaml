@@ -151,3 +151,47 @@ tests:
             exp_annotations:
               summary: 'LINSTOR pool lvm-thin on node2 is 85% used'
               description: 'Thin pool vgdata/linstor_thin overcommits; a full pool fails writes on every volume in it. Grow it with lvextend.'
+
+  # Thin-pool metadata: node2 at 80% warns after 30m, node3 at 95% goes critical
+  # after 10m, and node4's LINSTOR pool with no lvm-localpv metrics is flagged.
+  - interval: 1m
+    input_series:
+      - series: 'lvm_lv_mda_used_percent{node="node1",vg="vgdata",name="linstor_thin",segtype="thin-pool",pod="a"}'
+        values: '2x40'
+      - series: 'lvm_lv_mda_used_percent{node="node2",vg="vgdata",name="linstor_thin",segtype="thin-pool",pod="b"}'
+        values: '80x40'
+      - series: 'lvm_lv_mda_used_percent{node="node3",vg="vgdata",name="linstor_thin",segtype="thin-pool",pod="c"}'
+        values: '95x40'
+      - series: 'linstor_storage_pool_capacity_total_bytes{storage_pool="lvm-thin",node="node1",driver="LVM_THIN",backing_pool="vgdata/linstor_thin"}'
+        values: '100x40'
+      - series: 'linstor_storage_pool_capacity_total_bytes{storage_pool="lvm-thin",node="node4",driver="LVM_THIN",backing_pool="vgdata/linstor_thin"}'
+        values: '100x40'
+      - series: 'linstor_storage_pool_capacity_total_bytes{storage_pool="DfltDisklessStorPool",node="pi1",driver="DISKLESS",backing_pool=""}'
+        values: '0x40'
+    alert_rule_test:
+      - {eval_time: 20m, alertname: LvmThinPoolMetadataHigh, exp_alerts: []}
+      - eval_time: 35m
+        alertname: LvmThinPoolMetadataHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, node: node2, vg: vgdata, name: linstor_thin}
+            exp_annotations:
+              summary: 'Thin pool vgdata/linstor_thin on node2 has 80% metadata used'
+              description: 'At 100% the pool goes read-only, whatever its data free space. Grow it with `lvextend --poolmetadatasize +1G vgdata/linstor_thin`; the VG needs as much again free for the pmspare.'
+          - exp_labels: {severity: warning, node: node3, vg: vgdata, name: linstor_thin}
+            exp_annotations:
+              summary: 'Thin pool vgdata/linstor_thin on node3 has 95% metadata used'
+              description: 'At 100% the pool goes read-only, whatever its data free space. Grow it with `lvextend --poolmetadatasize +1G vgdata/linstor_thin`; the VG needs as much again free for the pmspare.'
+      - eval_time: 15m
+        alertname: LvmThinPoolMetadataCritical
+        exp_alerts:
+          - exp_labels: {severity: critical, node: node3, vg: vgdata, name: linstor_thin}
+            exp_annotations:
+              summary: 'Thin pool vgdata/linstor_thin on node3 has 95% metadata used'
+              description: 'At 100% the pool goes read-only and recovery needs an offline thin_repair. Run `lvextend --poolmetadatasize +1G vgdata/linstor_thin` now.'
+      - eval_time: 35m
+        alertname: LvmThinPoolMetricsMissing
+        exp_alerts:
+          - exp_labels: {severity: warning, node: node4}
+            exp_annotations:
+              summary: 'No thin-pool metadata metrics from node4'
+              description: 'LvmThinPoolMetadata* cannot fire for this LINSTOR node. Check the lvm-localpv node pod there in openebs-system.'

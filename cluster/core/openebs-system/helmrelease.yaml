@@ -110,3 +110,27 @@ spec:
                       - action: replace
                         sourceLabels: [__meta_kubernetes_pod_node_name]
                         targetLabel: node
+          # Keep LVM off DRBD devices: a scan of one whose I/O is suspended
+          # (lost quorum) hangs, taking local-lvm provisioning and metrics with it.
+          - target:
+              kind: DaemonSet
+              name: lvm-localpv-node
+            patch: |
+              apiVersion: apps/v1
+              kind: DaemonSet
+              metadata:
+                name: lvm-localpv-node
+              spec:
+                template:
+                  spec:
+                    containers:
+                      - name: openebs-lvm-plugin
+                        volumeMounts:
+                          - name: lvm-conf
+                            mountPath: /etc/lvm/lvm.conf
+                            subPath: lvm.conf
+                            readOnly: true
+                    volumes:
+                      - name: lvm-conf
+                        configMap:
+                          name: lvm-localpv-lvm-conf
