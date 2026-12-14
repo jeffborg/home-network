@@ -93,6 +93,15 @@ spec:
         buffers:
           read: 16384
           write: 16384
+        # Cookie only: by default forward-auth tries an Authorization header
+        # first, so a browser still caching an app's old Basic login gets a 401
+        # Basic prompt from Authelia instead of the portal.
+        endpoints:
+          authz:
+            forward-auth:
+              implementation: ForwardAuth
+              authn_strategies:
+                - name: CookieSession
       # Users and groups live in LLDAP (cluster/apps/auth-system/lldap). The
       # old users_database.yml stays on the PVC as a rollback path.
       authentication_backend:
