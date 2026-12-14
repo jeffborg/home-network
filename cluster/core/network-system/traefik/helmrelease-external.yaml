@@ -281,11 +281,12 @@ spec:
           default: false
           api: true
         exposedPort: 9000
-      web: {}
-        # redirections:
-        #   entryPoint:
-        #     to: websecure
-        #     scheme: https
+      web:
+        # Only redirect routes live here, but scanners hit :80 directly too.
+        http:
+          middlewares:
+            - network-system-crowdsec-bouncer@kubernetescrd
+            - network-system-external-ratelimit@kubernetescrd
       websecure:
         # HTTP/3, because Cloudflare already advertises it for these hostnames
         # and clients believe it everywhere.
