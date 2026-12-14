@@ -10,7 +10,7 @@ spec:
     spec:
       # renovate: registryUrl=https://netdisco.org/helm-charts
       chart: netdisco
-      version: 0.5.7
+      version: 0.5.8
       sourceRef:
         kind: HelmRepository
         name: netdisco
