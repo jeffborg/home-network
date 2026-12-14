@@ -10,7 +10,6 @@ resources:
   - decayofmind.yaml
   - bjw-s.yaml
   - kubereboot.yaml
-  - bitnami.yaml
   - openebs-lvm-localpv.yaml
   - prometheus-community.yaml
   - grafana.yaml

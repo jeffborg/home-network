@@ -1,9 +1,8 @@
 ---
 # CloudNativePG operator. One shared Postgres instance for the whole cluster
-# (#3378), replacing the per-app pattern -- today that is only
-# `teslamate-db` on `bitnamilegacy/postgresql:17.5.0`, the archived Bitnami
-# namespace with no updates and no CVE fixes, and the last bitnamilegacy image
-# left here.
+# (#3378), replacing the per-app pattern -- it replaced `teslamate-db` on
+# `bitnamilegacy/postgresql:17.5.0`, the archived Bitnami namespace with no
+# updates and no CVE fixes (removed in #3535).
 #
 # This was parked behind the upgrade staircase for a real reason: CNPG 1.30.x
 # supports k8s 1.34/1.35/1.36, and when it was first proposed the cluster was
