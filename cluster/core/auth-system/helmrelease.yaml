@@ -26,10 +26,14 @@ spec:
         name: authelia
         namespace: flux-system
       interval: 15m
+  # helm-controller 1.7.3 refuses the chart schema's external $refs
+  # (charts.authelia.com/definitions.json), failing every upgrade.
   install:
+    disableSchemaValidation: true
     remediation:
       retries: 3
   upgrade:
+    disableSchemaValidation: true
     remediation:
       retries: 3
   values:
