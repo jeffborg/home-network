@@ -3,7 +3,7 @@ apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
   # RFC 1123 names cannot start with a digit, so the release is "ninerouter".
-  # The user-facing hostname stays 9router.${BASE_DOMAIN}.
+  # The user-facing hostname stays 9router.${EXTERNAL_DOMAIN}.
   name: ninerouter
   namespace: web-util
 spec:
@@ -26,10 +26,7 @@ spec:
       # the bound claim orphaned with its data, so this keeps every generated
       # name as it is today and leaves the PVC under Helm's management.
       #
-      # Cost of the flag: Service and Ingress objects gain a `-main`/`-app`
-      # suffix. Ingress object names are not referenced by anything (traefik
-      # matches on host), and the chart points its own Ingress at the renamed
-      # Service itself. See #3265.
+      # Cost of the flag: the Service gains an `-app` suffix. See #3265.
       alwaysAppendIdentifierToResourceName: true
     defaultPodOptions:
       nodeSelector:
@@ -94,26 +91,51 @@ spec:
           http:
             port: 20128
             targetPort: 20128
-    ingress:
-      main:
-        enabled: true
-        annotations:
-          cert-manager.io/cluster-issuer: ca-issuer
-          hajimari.io/enable: 'true'
-          hajimari.io/icon: 'router-network'
-          hajimari.io/appName: '9Router'
-          traefik.ingress.kubernetes.io/router.middlewares: network-system-https-redirectscheme@kubernetescrd
-        hosts:
-          - host: 9router.${BASE_DOMAIN}
-            paths:
-              - path: /
-                service:
-                  identifier: app
-                  port: 20128
-        tls:
-          - secretName: tls.ninerouter
-            hosts:
-              - 9router.${BASE_DOMAIN}
+    route:
+      # Internal Gateway only, so LAN-only. No Authelia: API clients authenticate
+      # with 9router bearer tokens and can't follow a forward-auth redirect.
+      internal:
+        hostnames:
+          - 9router.${EXTERNAL_DOMAIN}
+        parentRefs:
+          - name: internal
+            namespace: network-system
+            sectionName: websecure
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: 20128
+      internal-http-redirect:
+        hostnames:
+          - 9router.${EXTERNAL_DOMAIN}
+        parentRefs:
+          - name: internal
+            namespace: network-system
+            sectionName: web
+        rules:
+          - filters:
+              - type: RequestRedirect
+                requestRedirect:
+                  scheme: https
+                  statusCode: 301
+      # Old name: 301 on both listeners; the path carries over.
+      legacy-redirect:
+        hostnames:
+          - 9router.${BASE_DOMAIN}
+        parentRefs:
+          - name: internal
+            namespace: network-system
+            sectionName: web
+          - name: internal
+            namespace: network-system
+            sectionName: websecure
+        rules:
+          - filters:
+              - type: RequestRedirect
+                requestRedirect:
+                  scheme: https
+                  hostname: 9router.${EXTERNAL_DOMAIN}
+                  statusCode: 301
     persistence:
       data:
         # Keeps the claim if the chart ever stops rendering it -- which is exactly

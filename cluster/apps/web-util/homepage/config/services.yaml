@@ -191,7 +191,7 @@
         description: Out-of-band console
         icon: mdi-server
     - 9router:
-        href: https://9router.${BASE_DOMAIN}
+        href: https://9router.${EXTERNAL_DOMAIN}
         description: Router UI
         icon: mdi-wifi-cog
     - Netdisco:

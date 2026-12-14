@@ -162,3 +162,17 @@ spec:
   commonName: lidarr.${BASE_DOMAIN}
   dnsNames:
     - lidarr.${BASE_DOMAIN}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: ninerouter-home
+  namespace: network-system
+spec:
+  secretName: ninerouter-home-tls
+  issuerRef:
+    name: ca-issuer
+    kind: ClusterIssuer
+  commonName: 9router.${BASE_DOMAIN}
+  dnsNames:
+    - 9router.${BASE_DOMAIN}

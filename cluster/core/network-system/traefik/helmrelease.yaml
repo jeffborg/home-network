@@ -119,6 +119,7 @@ spec:
             - name: seerr-home-tls
             - name: start-home-tls
             - name: lidarr-home-tls
+            - name: ninerouter-home-tls
           namespacePolicy:
             from: All
 
