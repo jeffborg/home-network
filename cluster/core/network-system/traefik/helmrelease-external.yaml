@@ -134,8 +134,10 @@ spec:
         websecure:
           port: 8443
           protocol: HTTPS
-          # No hostname: the listener serves whatever the attached HTTPRoutes
-          # claim, and the wildcard certificate covers all of them.
+          # Without a hostname the listener matches any SNI, or none, with its own
+          # generated TLS options -- bypassing sniStrict and answering with the
+          # TRAEFIK DEFAULT CERT. Scoped, other SNIs fall to `default` and are refused.
+          hostname: "*.${EXTERNAL_DOMAIN}"
           certificateRefs:
             - name: wildcard-external-tls
           # Routes default to the Gateway's own namespace. These live beside
@@ -344,7 +346,8 @@ spec:
     # TLSOptions are NOT filtered by ingressClass -- that only scopes
     # IngressRoutes -- so the single `network-system/default` TLSOption rendered
     # by the INTERNAL traefik chart already governs this instance too. It is
-    # live and in force on the external path right now:
+    # what applies to SNIs no Gateway listener claims, which is why websecure's
+    # listener must keep its hostname:
     #
     #   openssl s_client -servername <unknown> -connect <external>:443
     #     -> tlsv1 unrecognized name, alert 112      (sniStrict)

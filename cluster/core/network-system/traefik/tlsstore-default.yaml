@@ -1,0 +1,11 @@
+---
+# Replaces the self-signed TRAEFIK DEFAULT CERT, which names the proxy, for any
+# handshake no router claims. Read by both Traefik instances.
+apiVersion: traefik.io/v1alpha1
+kind: TLSStore
+metadata:
+  name: default
+  namespace: network-system
+spec:
+  defaultCertificate:
+    secretName: wildcard-external-tls
