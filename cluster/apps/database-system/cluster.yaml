@@ -164,6 +164,14 @@ spec:
         createrole: false
         passwordSecret:
           name: postgres-role-crowdsec
+      - name: lldap
+        ensure: present
+        login: true
+        superuser: false
+        createdb: false
+        createrole: false
+        passwordSecret:
+          name: postgres-role-lldap
 
   postgresql:
     # Adding pg_stat_statements forces a ROLLING RESTART of all three

@@ -51,6 +51,10 @@
         href: https://auth.${BASE_DOMAIN}
         description: The login portal itself
         icon: mdi-shield-key
+    - LLDAP:
+        href: https://lldap.${EXTERNAL_DOMAIN}
+        description: Users and groups for Authelia
+        icon: mdi-account-group
 - Home:
     - Home Assistant:
         href: https://homeassistant.${BASE_DOMAIN}

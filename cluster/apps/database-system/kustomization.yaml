@@ -39,6 +39,7 @@ resources:
   - postgres-role-pricebuddy.sops.yaml
   - postgres-role-netdisco.sops.yaml
   - postgres-role-crowdsec.sops.yaml
+  - postgres-role-lldap.sops.yaml
   - cluster.yaml
   - scheduledbackup.yaml
   - b2-mirror.yaml
