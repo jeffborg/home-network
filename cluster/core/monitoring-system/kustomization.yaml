@@ -127,6 +127,11 @@ configMapGenerator:
   - name: grafana-dashboard-oxidized
     files:
       - dashboards/oxidized.json
+  # Upstream Piraeus dashboard plus an LVM thin-pool row; the upstream
+  # ConfigMap is deleted in piraeus-datastore/monitoring.yaml. Same uid.
+  - name: grafana-dashboard-piraeus
+    files:
+      - dashboards/piraeus.json
 generatorOptions:
   disableNameSuffixHash: true
   labels:

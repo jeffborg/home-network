@@ -1,0 +1,16 @@
+---
+# Replaces the node plugin image's lvm.conf, whose only non-default setting is
+# library_dir. Mounted by the postRenderer in helmrelease.yaml.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: lvm-localpv-lvm-conf
+  namespace: openebs-system
+data:
+  lvm.conf: |
+    global {
+      library_dir = "/usr/lib/device-mapper"
+    }
+    devices {
+      global_filter = [ "r|^/dev/drbd.*|" ]
+    }

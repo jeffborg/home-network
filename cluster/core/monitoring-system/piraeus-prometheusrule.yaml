@@ -67,3 +67,32 @@ spec:
           annotations:
             summary: 'LINSTOR pool {{ $labels.storage_pool }} on {{ $labels.node }} is {{ $value | humanizePercentage }} used'
             description: 'Thin pool {{ $labels.backing_pool }} overcommits; a full pool fails writes on every volume in it. Grow it with lvextend.'
+
+        # Metadata comes from lvm-localpv: LINSTOR reports the data area only.
+        - alert: LvmThinPoolMetadataHigh
+          expr: max by (node, vg, name) (lvm_lv_mda_used_percent{segtype="thin-pool"}) > 75
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'Thin pool {{ $labels.vg }}/{{ $labels.name }} on {{ $labels.node }} has {{ $value }}% metadata used'
+            description: 'At 100% the pool goes read-only, whatever its data free space. Grow it with `lvextend --poolmetadatasize +1G {{ $labels.vg }}/{{ $labels.name }}`; the VG needs as much again free for the pmspare.'
+        - alert: LvmThinPoolMetadataCritical
+          expr: max by (node, vg, name) (lvm_lv_mda_used_percent{segtype="thin-pool"}) > 90
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: 'Thin pool {{ $labels.vg }}/{{ $labels.name }} on {{ $labels.node }} has {{ $value }}% metadata used'
+            description: 'At 100% the pool goes read-only and recovery needs an offline thin_repair. Run `lvextend --poolmetadatasize +1G {{ $labels.vg }}/{{ $labels.name }}` now.'
+        - alert: LvmThinPoolMetricsMissing
+          expr: |
+            max by (node) (linstor_storage_pool_capacity_total_bytes{driver="LVM_THIN"} > 0)
+              unless on (node)
+            max by (node) (lvm_lv_mda_used_percent{segtype="thin-pool"})
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'No thin-pool metadata metrics from {{ $labels.node }}'
+            description: 'LvmThinPoolMetadata* cannot fire for this LINSTOR node. Check the lvm-localpv node pod there in openebs-system.'

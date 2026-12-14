@@ -4,5 +4,6 @@ kind: Kustomization
 namespace: openebs-system
 resources:
   - helmrelease.yaml
+  - lvm-conf.yaml
   - storageclass.yaml
   - storageclass-vgroot.yaml
