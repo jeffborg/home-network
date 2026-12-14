@@ -1,0 +1,7 @@
+---
+# auth-system apps that need the shared Postgres, so they sit in `apps` (which
+# applies the Database) rather than core alongside Authelia.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - lldap

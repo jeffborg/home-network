@@ -1,0 +1,149 @@
+---
+# LLDAP: users and groups for Authelia, managed in a web UI. Data lives in the
+# shared Postgres, so the pod is stateless.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: lldap
+  namespace: auth-system
+spec:
+  interval: 10m
+  chart:
+    spec:
+      # renovate: registryUrl=https://bjw-s-labs.github.io/helm-charts
+      chart: app-template
+      version: 5.4.0
+      sourceRef:
+        kind: HelmRepository
+        name: bjw-s
+        namespace: flux-system
+      interval: 10m
+  values:
+    defaultPodOptions:
+      annotations:
+        # Re-runs the bootstrap when groups or secrets change.
+        reloader.stakater.com/auto: "true"
+    controllers:
+      lldap:
+        containers:
+          app:
+            image:
+              repository: lldap/lldap
+              tag: v0.6.4
+            env:
+              TZ: Australia/Sydney
+              LLDAP_LDAP_BASE_DN: dc=borgs,dc=net
+              LLDAP_HTTP_URL: https://lldap.${EXTERNAL_DOMAIN}
+              LLDAP_DATABASE_URL:
+                secretKeyRef: {name: lldap-secrets, key: database-url}
+              LLDAP_JWT_SECRET:
+                secretKeyRef: {name: lldap-secrets, key: jwt-secret}
+              LLDAP_KEY_SEED:
+                secretKeyRef: {name: lldap-secrets, key: key-seed}
+              # Only applied when the admin user is first created.
+              LLDAP_LDAP_USER_PASS:
+                secretKeyRef: {name: lldap-secrets, key: admin-password}
+            ports:
+              - {name: http, containerPort: 17170}
+              - {name: ldap, containerPort: 3890}
+            probes:
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket: {port: 17170}
+                  periodSeconds: 10
+              readiness: *probe
+            resources:
+              requests: {cpu: 10m, memory: 32Mi}
+              limits: {memory: 128Mi}
+          # Idempotently creates the groups and users below (never deletes),
+          # then idles so it reruns only on pod restart.
+          bootstrap:
+            image:
+              repository: lldap/lldap
+              tag: v0.6.4
+            command: [bash, -c, "/app/bootstrap.sh && exec sleep infinity"]
+            env:
+              LLDAP_URL: http://localhost:17170
+              LLDAP_ADMIN_USERNAME: admin
+              LLDAP_ADMIN_PASSWORD:
+                secretKeyRef: {name: lldap-secrets, key: admin-password}
+              GROUP_CONFIGS_DIR: /bootstrap/group-configs
+              USER_CONFIGS_DIR: /bootstrap/user-configs
+            resources:
+              requests: {cpu: 5m, memory: 16Mi}
+              limits: {memory: 64Mi}
+    service:
+      app:
+        controller: lldap
+        ports:
+          http: {port: 17170}
+          ldap: {port: 3890}
+    configMaps:
+      bootstrap:
+        data:
+          # Groups referenced by Authelia's access_control.
+          groups.json: |
+            {"name": "admins"}
+            {"name": "webflex"}
+            {"name": "media"}
+            {"name": "downloads"}
+            {"name": "utilities"}
+            {"name": "dashboards"}
+          # Passwords for people are set in the UI, not here.
+          users.json: |
+            {"id": "jeffrey", "email": "jeffrey@borgs.net", "displayName": "Jeffrey", "groups": ["admins", "lldap_admin"]}
+            {"id": "authelia", "email": "authelia@borgs.net", "displayName": "Authelia bind", "password_file": "/secrets/authelia-password", "groups": ["lldap_password_manager"]}
+    persistence:
+      data:
+        type: emptyDir
+        advancedMounts:
+          lldap:
+            app:
+              - path: /data
+      groups:
+        type: configMap
+        identifier: bootstrap
+        advancedMounts:
+          lldap:
+            bootstrap:
+              - path: /bootstrap/group-configs/groups.json
+                subPath: groups.json
+      users:
+        type: configMap
+        identifier: bootstrap
+        advancedMounts:
+          lldap:
+            bootstrap:
+              - path: /bootstrap/user-configs/users.json
+                subPath: users.json
+      secrets:
+        type: secret
+        name: lldap-secrets
+        advancedMounts:
+          lldap:
+            bootstrap:
+              - path: /secrets/authelia-password
+                subPath: authelia-password
+                readOnly: true
+    route:
+      # LAN only; LLDAP's own login (admins manage users, others can change
+      # their password).
+      app:
+        hostnames:
+          - lldap.${EXTERNAL_DOMAIN}
+        parentRefs:
+          - {name: internal, namespace: network-system, sectionName: websecure}
+        rules:
+          - backendRefs:
+              - {identifier: app, port: 17170}
+      http-redirect:
+        hostnames:
+          - lldap.${EXTERNAL_DOMAIN}
+        parentRefs:
+          - {name: internal, namespace: network-system, sectionName: web}
+        rules:
+          - filters:
+              - type: RequestRedirect
+                requestRedirect: {scheme: https, statusCode: 301}
