@@ -1,0 +1,56 @@
+# Same value as cluster/apps/network/crowdsec/bouncer-key.sops.yaml.
+apiVersion: v1
+kind: Secret
+metadata:
+    name: crowdsec-bouncer-key
+    namespace: network-system
+stringData:
+    key: ENC[AES256_GCM,data:K4tqlVBwkT4g6qhxyS3ifnxqkJgiNEctJVWVDWrTeQuKKTRljoiyYg1+7CDwloohlPvKKURHXv05NDPrD0TBYQ==,iv:wX8rlyIjx+u+mj8QX2afa/vzwv7jKYYUlQTNdFvh4+w=,tag:QOaxbTywpItXs1XJLx4CrQ==,type:str]
+sops:
+    encrypted_regex: ((?i)(pass|secret($|[^N])|key|token|^data$|^stringData))
+    lastmodified: "2026-12-14T22:01:28Z"
+    mac: ENC[AES256_GCM,data:XoOyoqQx2/qc6hLxCr5ruQtFBTbJ8T3k5CQEz3jaapgKV9bSkHToimqhmUMKsiKaq4LajEwXAQJ/Om0Hf0ELgzb69tTlp/RHf1agpR1UF+Mm2c2jlZtT88fCwXK+vK9g//cLj8MRljFJ8dFvy2o/cIC6GgV1Z5N+UUnW/oEj5mE=,iv:bs5DwuVdZtwkX2R2B3QJc8vBb/yUPHu5BAfeJf2DsaU=,tag:mDNpPWv7NrBt0bdHxP21oQ==,type:str]
+    pgp:
+        - created_at: "2026-12-14T22:01:28Z"
+          enc: |-
+            -----BEGIN PGP MESSAGE-----
+
+            hQIMA/M6fje6Wa1jAQ//e+JPKlBnhPH4uhfwb5xIZaSxeJHZYJDjjH8y+6EH6ro3
+            2f8HmSwaDFRtMoLg3LV3uavMw8Rb6vTzKF0NclVwDGAONuqglJt3itKhaeXzf9Wa
+            /4ZsCcQatEY2azA5s9O3hLZkViZ3TZbz0QHOSVljNiXToESMns/Boveu+wO1lMP4
+            88Cma2pLSmmVoY6EP+RCAJg15Tmkz/t18pwyQIZ7U7RHEWGdZHG0+30Tvqw4dlVN
+            ckZoy7LwLsS4znyZc+kYdf6xXdp3G1aNtguqbhF0wX7GP5BFwI5eMbi8sQnBwUad
+            iNsgYraksbjeKNB1t0iLYcN89rid3LtqNIIpJ38y4zI7lotEJ1zGhliXRCovMCZJ
+            x0mz6Hvf7ApeqARqfITctMgcrMGPtseH2r3JLKZqMJLWJG+UMMNrXQO2ICEycrxW
+            7XutJznzGCKJThFWcdMJavfZf/9LihHmcMtWiNvXlG8cCvlEN6RUVjPrfIExON1/
+            z3GJomrkNvxykAyYNt114hvfz+7uhpApRLyLDa+zIb4fYMMp3VxwT7XiRM6p7HmG
+            FY2k3pcPIsrHcp8lJpmLVJGYr83eSuA7qJrVNWfYjefHyzdDt9a0Ji5RdXG6YuwU
+            tx+xlW1mFPLrNZ2EdHQYaRv5lmb5RZyAXHvZoUSSxH5aM/cTcjjc9TYByJ06dkbU
+            aAEJAhDLQgPrPmwjO5ieBlBR+2lwO+fLftFMhVaTLdcUIweIlaPKtFH44kCfmQmR
+            KQbZxDD/gIPYJ6+5ADmPF9epuuegA2UXbytqtG+A1kpjKKmaIO4g3JKddmFHqiVo
+            nb59ABJps16R
+            =/EFt
+            -----END PGP MESSAGE-----
+          fp: E1B9ED7DD949E306B657E2EB001154C49571BA66
+        - created_at: "2026-12-14T22:01:28Z"
+          enc: |-
+            -----BEGIN PGP MESSAGE-----
+
+            hQIMA/wevS2MWPqcAQ/+NplG+k+CZjFNTZGPgyhg9u5wN/yenTGo3mI40rGcR8FY
+            +JDN+mzH3pq/Q/XVIMEHGtos1eCkyJFamjfc8ECw31CcNYEPO1t4zOQDHIBBUy4L
+            jn1O+LjDh7WPfiEYdhkKcCMgbNqOONJk/EFcvsouxF3UgbTM89U8hh4rkhERS26d
+            DHDiPr7AiES5Zq8hYedHkCZxm/C8F1OdYMwFUtErsd4PBxYbXkH5euxRHrSc3ThU
+            z3SYu/ZAPdj0hmlzyLIZUysM0Gr510/EiSVY86dJeHwhU1dU+nXQzqz/FTcTIVlC
+            jieJBEwd2J3wjp80Zf6PyNuIJP124tZ4VVRaLK/yxyF9iv1YjK0v6cBVwG9Fi/kb
+            Bf8Y7DXaMcejGUatq3xW/QJYVW6Jku/3h7jytm8Mk7oKmtOCoGfHiDqbRcWKC9fv
+            tEgef5CPZDkvdNP8og/hjyc1K/Tp9SZeEPA+uX6sot/av6egbWiq3umCTfr5Txjj
+            NtsF7Sy0voOGtnjoU4HWAaEcypvvIS4tnz9GBmnsir4aloQxfw27DZe7ss71F2RM
+            w7NocOXI/rELI+lxfd/6WxOYIVYjmd8kyDD4IGyTT3Yw6bIGc4n7J1rXRI+Kvvpp
+            M+/OQ1jzh9m2rEVYf4Mf3xhqbxnmDtd8YGCqNoiWaTFTeeOhBbi9juRyVDdSfl/U
+            aAEJAhDelVgYuFzQArADb8dpZGbs6mYxcGieW5oRYGFDUIqcIHvq5tohZtuBOATp
+            YLFWRDUX/y81304cuTTT5YK+lCO0ApYNXncwsFIKhLUVhxHAfDaxSM3c9UwwpTZ+
+            gCb24o5R1SeP
+            =lnl3
+            -----END PGP MESSAGE-----
+          fp: DC28FBF0B880CCFC8CC1F5144447FB4C8CBA9DE0
+    version: 3.13.2

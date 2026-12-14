@@ -89,6 +89,16 @@
       ],
     },
     {
+      // Traefik plugins (`experimental.plugins.<name>.moduleName/version`).
+      customType: 'regex',
+      managerFilePatterns: [
+        '/cluster/.+\\.yaml$/',
+      ],
+      matchStrings: [
+        'datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\n *moduleName: \\S+\n *version: (?<currentValue>\\S+)\n',
+      ],
+    },
+    {
       // Python packages pinned in a pip install arg (`- pkg==1.2.3`), e.g. the
       // airos-exporter's python-airos.
       customType: 'regex',

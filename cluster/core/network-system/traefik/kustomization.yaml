@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - helmrelease.yaml
   - helmrelease-external.yaml
+  - crowdsec-bouncer-key.sops.yaml
   - dashboard
   - middlewares
   - gateway-certificate.yaml
