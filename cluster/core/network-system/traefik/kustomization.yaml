@@ -9,3 +9,4 @@ resources:
   - middlewares
   - gateway-certificate.yaml
   - gateway-certificates-internal.yaml
+  - tlsstore-default.yaml
