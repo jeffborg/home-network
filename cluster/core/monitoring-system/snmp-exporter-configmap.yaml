@@ -683,6 +683,8 @@ data:
         walk:
         - 1.3.6.1.2.1.25.3.3.1.2
         - 1.3.6.1.4.1.2021.10.1.5
+        - 1.3.6.1.4.1.2021.13.16.2.1.2
+        - 1.3.6.1.4.1.2021.13.16.2.1.3
         - 1.3.6.1.4.1.50536.1.1.1.1.10
         - 1.3.6.1.4.1.50536.1.1.1.1.11
         - 1.3.6.1.4.1.50536.1.1.1.1.2
@@ -953,6 +955,23 @@ data:
           oid: 1.3.6.1.4.1.50536.1.5.5
           type: gauge
           help: ' - 1.3.6.1.4.1.50536.1.5.5'
+        # FreeNAS 11.3+: per-logical-CPU coretemp, reported in millidegrees C.
+        - name: lmTempSensorsValue
+          oid: 1.3.6.1.4.1.2021.13.16.2.1.3
+          type: gauge
+          help: The temperature of this sensor in mC - 1.3.6.1.4.1.2021.13.16.2.1.3
+          indexes:
+          - labelname: lmTempSensorsIndex
+            type: gauge
+          lookups:
+          - labels:
+            - lmTempSensorsIndex
+            labelname: lmTempSensorsDevice
+            oid: 1.3.6.1.4.1.2021.13.16.2.1.2
+            type: DisplayString
+          - labels: []
+            labelname: lmTempSensorsIndex
+          scale: 0.001
         retries: 3
         timeout: 5s
       # Brother MFC-9140CDN: Printer-MIB/HOST-RESOURCES status plus Brother's
