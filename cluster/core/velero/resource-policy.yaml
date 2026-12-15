@@ -1,8 +1,6 @@
 ---
-# Volume policy for both schedules (needs velero >= 1.16 for pvcLabels).
-# Labelled linstor PVCs get a CSI snapshot + data mover; anything unmatched falls
-# through to the existing opt-in fs-backup annotations. The driver condition
-# keeps a labelled Longhorn PVC on fs-backup, as Longhorn has no snapshot class.
+# Volume policy for both schedules. Every linstor-r3 PVC gets a CSI snapshot +
+# data mover; anything else falls through to the opt-in fs-backup annotations.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -13,9 +11,7 @@ data:
     version: v1
     volumePolicies:
       - conditions:
-          csi:
-            driver: linstor.csi.linbit.com
-          pvcLabels:
-            backup-method: snapshot
+          storageClass:
+            - linstor-r3
         action:
           type: snapshot

@@ -191,7 +191,7 @@ spec:
       # repository across all historical snapshots, not one backup. Storage is
       # temporarily both repositories until the restic TTL runs out.
       uploaderType: kopia
-      # CSI snapshots + data mover for linstor PVCs labelled backup-method=snapshot
+      # CSI snapshots + data mover for every linstor-r3 PVC
       # (resource-policy.yaml). Still no VSL: CSI does not use one.
       features: EnableCSI
       # New in velero 1.14: repository maintenance (prune/GC) left the server
