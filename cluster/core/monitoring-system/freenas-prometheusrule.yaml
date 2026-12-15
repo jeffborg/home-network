@@ -79,3 +79,12 @@ spec:
           annotations:
             summary: "FreeNAS {{ $labels.ifDescr }} link is down (ifOperStatus {{ $value }})"
             description: "One of the NAS's two cabled NICs lost link."
+        # coretemp junction temps; the E5620s throttle near 100°C.
+        - alert: FreeNASCPUTemperatureHigh
+          expr: max by (instance) (lmTempSensorsValue{job="snmp-freenas"}) > 85
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "FreeNAS CPU at {{ $value | humanize }}°C"
+            description: "Hottest logical CPU above 85°C for 15m. Check the R710 fans and airflow (iDRAC dashboard)."
