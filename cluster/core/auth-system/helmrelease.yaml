@@ -93,6 +93,23 @@ spec:
         buffers:
           read: 16384
           write: 16384
+        # Setting authz replaces the chart's automatic set. forward-auth keeps
+        # Authelia's defaults; forward-auth-basic is Basic-only, so anonymous
+        # requests get a 401 Basic challenge (for API clients such as mobile apps).
+        endpoints:
+          authz:
+            forward-auth:
+              implementation: ForwardAuth
+              authn_strategies:
+                - name: HeaderAuthorization
+                  schemes: [Basic]
+                - name: CookieSession
+            forward-auth-basic:
+              implementation: ForwardAuth
+              authn_strategies:
+                - name: HeaderAuthorization
+                  schemes: [Basic]
+                  scheme_basic_cache_lifespan: 5 minutes
       # Users and groups live in LLDAP (cluster/apps/auth-system/lldap). The
       # old users_database.yml stays on the PVC as a rollback path.
       authentication_backend:
@@ -138,7 +155,9 @@ spec:
       access_control:
         default_policy: deny
         rules:
-          - domain: webflex.${EXTERNAL_DOMAIN}
+          - domain:
+              - webflex.${EXTERNAL_DOMAIN}
+              - webflex-api.${EXTERNAL_DOMAIN}
             subject: group:webflex
             policy: one_factor
           - domain:
