@@ -226,8 +226,8 @@ spec:
       config:
         enabled: true
         type: persistentVolumeClaim
-        size: 4Gi
-        storageClass: longhorn
+        size: 1Gi
+        storageClass: linstor-r3
         # ReadWriteOnce was the old chart's default rather than a setting of
         # ours; spelled out because app-template has no default.
         accessMode: ReadWriteOnce
@@ -237,3 +237,10 @@ spec:
         # reproduces the old chart's pod spec exactly.
         globalMounts:
           - path: /config
+      # Build cache only; rebuilt on demand, so kept off the PVC.
+      build:
+        type: emptyDir
+        advancedMounts:
+          esphome:
+            app:
+              - path: /config/.esphome
