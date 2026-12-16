@@ -1,0 +1,75 @@
+---
+# Keeps the local frigate-media volume and the NAS share in step. Direction is
+# picked from the markers, so no edits are needed to switch phases:
+#   - local not yet seeded (pre-switchover, or a fresh PVC when failing back):
+#     pull NAS -> local while Frigate keeps recording to the NAS.
+#   - local seeded and being written: push local -> NAS (the failover copy).
+# sync, so the copy follows Frigate's retention in both directions.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: frigate-media-mirror
+  namespace: home-automation
+spec:
+  # Bounds what a failover loses to ~15 min of footage.
+  schedule: "*/15 * * * *"
+  timeZone: Australia/Sydney
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      template:
+        spec:
+          restartPolicy: Never
+          affinity:
+            # Only alongside Frigate: the PVC must provision on the Coral node.
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - labelSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: frigate
+                  topologyKey: kubernetes.io/hostname
+          containers:
+            - name: rclone
+              image: rclone/rclone:1.76.1
+              command: ["/bin/sh", "-ec"]
+              args:
+                - |
+                  mirror() {
+                    rclone sync "$1" "$2" \
+                      --exclude /.seeded --exclude /.is-nas-copy \
+                      --checkers 16 --transfers 8 \
+                      --stats-one-line --stats-log-level NOTICE
+                  }
+                  if [ ! -e /local/.seeded ]; then
+                    echo "local not seeded: pulling NAS -> local"
+                    mirror /nas /local
+                    exit 0
+                  fi
+                  # Seeded but idle means Frigate is failed over to the NAS; a push
+                  # would delete everything recorded since.
+                  test -n "$(find /local/recordings -type f -mmin -60 | head -n 1)" \
+                    || { echo "no local recordings in the last hour, refusing to push"; exit 1; }
+                  touch /nas/.is-nas-copy
+                  mirror /local /nas
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 128Mi
+                limits:
+                  memory: 512Mi
+              volumeMounts:
+                - name: local
+                  mountPath: /local
+                - name: nas
+                  mountPath: /nas
+          volumes:
+            - name: local
+              persistentVolumeClaim:
+                claimName: frigate-media
+            - name: nas
+              nfs:
+                server: nas.home
+                path: /mnt/tank/k8s/nfs/pvc-f67a755a-6983-415c-a706-c7d235b395dd

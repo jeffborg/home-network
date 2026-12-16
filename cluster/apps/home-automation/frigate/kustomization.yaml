@@ -4,5 +4,7 @@ kind: Kustomization
 resources:
     - secrets.yaml
     - helmrelease.yaml
+    - media-pvc.yaml
+    - media-mirror.yaml
     - servicemonitor.yaml
     - prometheusrule.yaml
