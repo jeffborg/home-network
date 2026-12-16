@@ -1,0 +1,16 @@
+---
+# Frigate's media on node1's local NVMe (local-lvm); frigate-media-mirror
+# copies it to the NAS, which is the failover copy. Sized for 3 days continuous
+# + 45 days of events (~145 GiB/day continuous, ~7.5 GiB/day events).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: frigate-media
+  namespace: home-automation
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-lvm
+  resources:
+    requests:
+      storage: 750Gi
