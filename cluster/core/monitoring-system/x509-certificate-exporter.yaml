@@ -32,7 +32,6 @@ spec:
         limits:
           memory: 64Mi
     prometheusRules:
-      rulePrefix: X509
       # A CA rotation means reissuing and redistributing trust, so warn early.
       warningDaysLeft: 180
       criticalDaysLeft: 30
