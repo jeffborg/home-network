@@ -68,7 +68,7 @@ spec:
                 protocol: TCP
             resources:
               limits:
-                cpu: 1
+                cpu: 2
                 memory: 2Gi
               requests:
                 cpu: 128m
@@ -241,7 +241,7 @@ spec:
       build:
         type: emptyDir
         # Exceeding it evicts the pod, which just clears the cache.
-        sizeLimit: 5Gi
+        sizeLimit: 8Gi
         advancedMounts:
           esphome:
             app:
