@@ -1208,7 +1208,7 @@
         },
         "overrides": []
       },
-      "description": "Commanded duty, not measured speed. The Pi 4s expose this and no tachometer; node1/node2 report 255 because their fans are not PWM-controlled."
+      "description": "Commanded duty, not measured speed. The Pi 4s expose this and no tachometer; node1/node2's fixed 255 is dropped at scrape."
     },
     {
       "type": "row",

@@ -13,4 +13,4 @@ spec:
   storageClassName: local-lvm
   resources:
     requests:
-      storage: 900Gi
+      storage: 750Gi

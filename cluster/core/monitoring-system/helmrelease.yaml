@@ -504,6 +504,10 @@ spec:
             - action: drop
               sourceLabels: [__name__, mountpoint]
               regex: 'node_filesystem_(avail_bytes|free_bytes|size_bytes|files|files_free|mount_info);/var/lib/kubelet/.+'
+            # Dell SMM fans aren't PWM-controlled, so this always reads 255.
+            - action: drop
+              sourceLabels: [__name__, chip]
+              regex: 'node_hwmon_pwm;platform_dell_smm_hwmon'
       # Chart default minus the blanket var/lib/kubelet exclusion: CSI PVC mounts
       # (kubernetes.io~csi) are let through so a read-only remount is visible per PVC.
       defaultArgs:

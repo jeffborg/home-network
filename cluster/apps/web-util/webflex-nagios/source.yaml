@@ -1,0 +1,31 @@
+---
+# Nagios for the Webflex club sites lives in its own private repo
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: webflex-nagios
+  namespace: flux-system
+spec:
+  interval: 30m
+  url: ssh://git@github.com/jeffborg/webflex-nagios.git
+  ref:
+    branch: main
+  secretRef:
+    name: webflex-nagios-deploy-key
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: webflex-nagios
+  namespace: flux-system
+spec:
+  interval: 30m
+  path: ./
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: webflex-nagios
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-gpg

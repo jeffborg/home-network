@@ -7,3 +7,4 @@ resources:
     - middleware-authelia.yaml
     - pricebuddy
     - netdisco
+    - webflex-nagios
