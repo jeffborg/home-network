@@ -240,6 +240,8 @@ spec:
       # Build cache only; rebuilt on demand, so kept off the PVC.
       build:
         type: emptyDir
+        # Exceeding it evicts the pod, which just clears the cache.
+        sizeLimit: 5Gi
         advancedMounts:
           esphome:
             app:
