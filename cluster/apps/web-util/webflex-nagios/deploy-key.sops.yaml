@@ -1,0 +1,58 @@
+# read-only deploy key for the private webflex-nagios repo
+apiVersion: v1
+data:
+    identity: ENC[AES256_GCM,data:5OJS3Gx/QM7g80jer7GzuT+HCv6k1vJkyMtPhAGEI4iX1zuIqKN/Nw4WkdaO2jtzJM2sFYti2HRFk1mG4Ve8prqvP2/viL7H5lWA1oOM8Ow0zgdwCpkrvrm4741pFoJGDT3W72b0OIvGv1MV4lzVHIMY0WVQsv2e7n6hrgWtLDfygHf39uT29sxRiAtHU7bskNF9/v2pcDn8W+/7LLEHmbnxD3cN/h8Nf3w+UR1Ad6UfFt14Q+eIgr3E7XQtCTUDdZqQOg1JJkoE5QPqf9fqHu8OmWYRNGH4zZLF4OhGlSnNJPbS125Q8C5eIReJ3uyX0gjLyjxN06+iQTwGWRfbzQFa9RdZsyjt7X5qN83blKrjW0aYwH+LOpSjCA70ToRJZBQMCu1Tp0+VGXU6lwgPlrWNo14dDBqU2oVcOJXXIKUuavDDHnKUPloSOIn9nnn8vQDD5+aR2NRh7Cka/b43iGIJ22eqBl34BWpNOQbIH3dscqOLpIxEyGR3E0i8oiFcqgTr+A8ap+H4kE/bxioSNTgrcUS8oTFNDm8YghxwuLHz9u7eJy2YDbuFQthWurvDX59TP3rLDHz/6yBePWD9guL36dTqnQwsxsSwbYDn5RJOvh1JEpO7IcTmx9EmuC3P132VWRGXNE0qQ7WHnqLPwao+J2lu0yy5K4ZAFMCYQqG72cDgdAXx1rPTWSQ/1eYY5HSguHf6FkLzXqEKrRLNhsZUM1g=,iv:iVvA15H+K6rWFldRMf5/aDzumN5QMmIjl46mK6zjfyU=,tag:cmTAPu0jEBsAvJklq9LkiA==,type:str]
+    identity.pub: ENC[AES256_GCM,data:dL6HpzxrlIsMmM+nKSmUFfuzs2DWtHlPjkUVX58VBhIgOMvtyo/wIJvql0kmCdw4IfxjuTxqevSBNNoz7dX6900Mrzs9yQttW+PK5ptQBCyx+Vrzkntj8Z9NViXWEaDbAqRoGjue/WYxCZTcw088wh/OUrvIpEv59IVoTQL7AkBPKX2tt7nrjw==,iv:IjtvSCz57OH5cz23AEYaJKj/mUhIZz1p57Iq4nM/H9U=,tag:46xFB8KIFsdZf5GHkMqZuQ==,type:str]
+    known_hosts: ENC[AES256_GCM,data:tapD+76A6X2CQnjdZOujOhCQD+1Ahb9XvWjzrDUEVzB1F4Nv+vqeV8Dql+uwdZNPPPqyANtdLNwh5nRJVLkcDb8BUbRmHMKwkpT2u93xV2rfy2mAVlPq2S2teyJYKIqQAJmvA/m5NvZcP41DCf9WZWSZinWasilcOtBKSR4Q0GMzURIjtnaivekbHNHsvzDq+3CghigusQF4pTAnkNbqqsGplB0D8FvsARS+DMdLTUo8p7amN2fbS6NNm4pJ/NI4LkDsq9qLRP3WzlcsCC9dM+J3FA8lxJkU1HZVmSIe/IeB6afT,iv:SKFRoJQWJAXxolKrL6T+Q5KgzuFX7bqXX2eJNCJkeb4=,tag:XEhX/4DEmWYiR8cAKrgmOQ==,type:str]
+kind: Secret
+metadata:
+    name: webflex-nagios-deploy-key
+    namespace: flux-system
+sops:
+    encrypted_regex: ((?i)(pass|secret($|[^N])|key|token|^data$|^stringData))
+    lastmodified: "2026-12-16T10:07:15Z"
+    mac: ENC[AES256_GCM,data:TL1rMxUpgBk3XxdfINeYIgkKf+Vp/G1Kpoxc3DKHAAcaI1Jz3jagvgtkQJ1NG44VXq4CO8GA/dAglO+aM5Fq/ylqk3ZawTMdKxY7uq/neOC6ddYYw3uNNi3wO4UZZOELTJNhNCjfUBpWveYxhHUgkkwN+HaR4YAy826okt4u894=,iv:FhwpUg8ll7lC8A+MXQet2QGHzH/+8CEAB8W1+ur6tgY=,tag:zYbTgy1vJ4Nm46UpWate1A==,type:str]
+    pgp:
+        - created_at: "2026-12-16T10:07:15Z"
+          enc: |-
+            -----BEGIN PGP MESSAGE-----
+
+            hQIMA/M6fje6Wa1jARAAmvUYbIaIHSZfsVqQa+GgoddCeMpeDreO616M4v9IoTF8
+            UdPOSGXh4AA6NHYKISpL223QxdSKL4xZNMKhSdCqs/dYX3g8jSHemC9Nm877dVxe
+            Fx8du/S0BslpguUpltn1YJLNinMsgbnkhe6hhXd5o9wHrJ4XusHOFJRDWW/srmFX
+            lgy2j0PJiA75WQBUmF8BpyV13SH+tmink8veKPNwqtC8p8nmquR9JxGOY6kJ6uhu
+            g6wGk07jRcjg3z/2gbpJJIgeTWcNE8TwVPnPyNNJya4JxwcZJs9Zyiv2KwCUtUzE
+            +LcgUH8rAqHnLuRx9DXpXyVDzqyfNM/ebgeQw/W76sv8kP5R0C4YYzAGK/seAkCD
+            YlfRyFLr4q70mkUgPb9EHM8M6ln7fkzsDA0Lobl1Zr8mo+DLDPsAgzDGAuXYuMT1
+            Hh2KbB1Nm/BKxTRGvmA1KWCs8FQNS76r3gpqbZ8oPSo5kpngy+uIYYnUdi7vLpbB
+            WTKF8hSjd+lgu5I2lqU4s/rtRVVaVECldJCvbQB8qZPPx/4BJaUw5KIccZe/Wcfp
+            k6p3oyEgA455nMK1WHFqxIwIRSO/CSDc6TseDD5ACQsZ3Y1I4ij/Sger3sm+5l5o
+            tpVhSVTE557IvLYUfVWfqJXj9E92bsATTVnaoIENT1K7o0QZO8PvCYZYNk2uzrXU
+            ZgEJAhBFuKPRatOqJvNGsZt/CtuGfv4bsok6rhka4i9WUHFCAC6nm+x23D91eaG2
+            sDTuXl7Kt5GgEWt7tvoZrphtIVN9zepfXI4WcBNK4dYZ7TrfcqbaUPbTjnD2e8vZ
+            O87BEuNkGA==
+            =+PvU
+            -----END PGP MESSAGE-----
+          fp: E1B9ED7DD949E306B657E2EB001154C49571BA66
+        - created_at: "2026-12-16T10:07:15Z"
+          enc: |-
+            -----BEGIN PGP MESSAGE-----
+
+            hQILA/wevS2MWPqcAQ/3ebQLj16yol4BCUBSk3E6DLNlPnitEAxxGa32qhI7VwUg
+            zNIqCUs5fse+YlVhTL/w+HQ7bPTUg/DOMLkHqEIC0eLAL1+E+7PhJNorCFZrl5d4
+            CnAkfCrGj7Z61YQ/mugBlv0QGJkuGkmkYhJaj/oetFU6wCqrAEftgtpveXwMqDio
+            ednyToYxyyfmwt8I0hceXlMeNamTUTe26Y/h1SEI7jSgBNj8vq9W2J4jGrheRQ5i
+            oEXzpsxC6ucHFCZITcVZdY/e0Fu/gftt8/Uxv4JFIS5Bm11i5GDeD/Ja/aN2snSs
+            oH0qtWEC3OVJCdIlMZWLuIK1QVjs+O7Q1MM6IzXEc/fK5bgeJEvxSPIKDAxVe3Dq
+            +m9wAcigxvrBYRCGkUkW9lZmGjGdFDGpYCq+i8/0NnZIYWIU/olm1sh0MtJ3Xtm5
+            CUUTSyrbc8UchBwlb11KZSig2h2/J9YdV5yI1tnRMXvDv8iN/BKfMVhfKcdn8K90
+            7ihueaYUWQDd2XjRVbt4eJYzy1URpRd65V4ukmMOw5ZD6lqPqGEw9xPqXsbwnoJx
+            HrDTW4DlKLK77hwIJGIAlD9eHARSMtMuEkPWe55QbknACYTDEXx1lSgwsjatSSxX
+            6o4mfjxh8P09Nup67NblICD3BqXU2A3XDEa0VuDoBA6uc+9ndD9l7AON/ulv1tRm
+            AQkCEI1KFL1uyKBclHWkqfhMllfE/jEXBFbE8BuYp1KKXOLv6VqsfSXL7dedbh0o
+            zMEzkaHg1W0vPmn5vPREmyIELX6z0b0XyYkUs/WP6njXygCs+v/tcrECJx3Bv5SF
+            n57BSfwQ
+            =CF+a
+            -----END PGP MESSAGE-----
+          fp: DC28FBF0B880CCFC8CC1F5144447FB4C8CBA9DE0
+    version: 3.13.2
