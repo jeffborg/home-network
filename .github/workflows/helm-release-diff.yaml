@@ -372,7 +372,7 @@ jobs:
 
       - name: Post diff comment on PR
         if: steps.changed-files.outputs.files != ''
-        uses: marocchino/sticky-pull-request-comment@v4.0.0
+        uses: marocchino/sticky-pull-request-comment@v4.0.2
         with:
           header: helm-release-diff
           message: ${{ steps.diff.outputs.comment }}
