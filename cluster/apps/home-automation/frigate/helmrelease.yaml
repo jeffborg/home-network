@@ -63,6 +63,24 @@ spec:
                         operator: In
                         values:
                           - 'true'
+        initContainers:
+          # frigate-media-mirror has pre-seeded the local volume; this copies the
+          # last few hours it hasn't caught up on, then marks the volume as live
+          # (which flips the mirror to push). No-op after that, and on the NAS.
+          catchup:
+            image:
+              repository: rclone/rclone
+              tag: 1.76.1
+            command: ["/bin/sh", "-ec"]
+            args:
+              - |
+                test -e /media/frigate/.is-nas-copy && exit 0
+                test -e /media/frigate/.seeded && exit 0
+                rclone copy /nas /media/frigate --max-age 3h \
+                  --exclude /.seeded --exclude /.is-nas-copy \
+                  --checkers 16 --transfers 8 \
+                  --stats-one-line --stats-log-level NOTICE
+                touch /media/frigate/.seeded
         containers:
           main:
             # Without this the container is renamed to `main`, which would
@@ -262,12 +280,35 @@ spec:
         retain: true
         globalMounts:
           - path: /config
+      # ===== MEDIA: local volume (normal) / NAS (failover) =====
+      # Normal: node1's local NVMe, mirrored to the NAS by frigate-media-mirror.
       media:
+        type: persistentVolumeClaim
+        existingClaim: frigate-media
+        globalMounts:
+          - path: /media/frigate
+      # FAILOVER (node1 dead): comment out the block above, uncomment this one,
+      # and move the Coral to another amd64 node.
+      # FAILING BACK: while still on the NAS, put the Coral back on node1 and
+      # delete the stale frigate-media PVC; the mirror re-seeds a fresh one.
+      # Switch back once its runs are quick.
+      # media:
+      #   type: nfs
+      #   server: nas.home
+      #   path: /mnt/tank/k8s/nfs/pvc-f67a755a-6983-415c-a706-c7d235b395dd
+      #   globalMounts:
+      #     - path: /media/frigate
+      # ==========================================================
+      # The NAS copy, mounted only into the catchup init container.
+      nas:
         type: nfs
         server: nas.home
         path: /mnt/tank/k8s/nfs/pvc-f67a755a-6983-415c-a706-c7d235b395dd
-        globalMounts:
-          - path: /media/frigate
+        advancedMounts:
+          frigate:
+            catchup:
+              - path: /nas
+                readOnly: true
       usb:
         type: hostPath
         hostPath: /dev/usb
