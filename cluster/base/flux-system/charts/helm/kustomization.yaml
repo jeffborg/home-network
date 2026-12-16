@@ -15,3 +15,4 @@ resources:
   - mailu.yaml
   - controlplaneio-fluxcd.yaml
   - netdisco.yaml
+  - enix.yaml

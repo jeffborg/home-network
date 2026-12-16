@@ -9,6 +9,7 @@ resources:
   - ipmi-exporter-secret.sops.yaml
   - airos-exporter-secret.sops.yaml
   - helmrelease.yaml
+  - x509-certificate-exporter.yaml
   - loki.yaml
   - alloy.yaml
   - alloy-syslog.yaml

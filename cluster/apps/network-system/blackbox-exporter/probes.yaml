@@ -73,6 +73,39 @@ spec:
         - https://homeassistant.${EXTERNAL_DOMAIN}/
         - https://photos.${EXTERNAL_DOMAIN}/
 ---
+# Certs renewed outside cert-manager, probed for expiry (TlsCertExpiringSoon).
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: blackbox-tls-unifi
+  namespace: network-system
+spec:
+  jobName: blackbox-tls
+  interval: 300s
+  module: https_public_ca
+  prober:
+    url: blackbox-exporter.network-system.svc:9115
+  targets:
+    staticConfig:
+      static:
+        - https://unifi.${EXTERNAL_DOMAIN}/
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: blackbox-tls-nas
+  namespace: network-system
+spec:
+  jobName: blackbox-tls
+  interval: 300s
+  module: https_nas_ca
+  prober:
+    url: blackbox-exporter.network-system.svc:9115
+  targets:
+    staticConfig:
+      static:
+        - https://nas.${BASE_DOMAIN}/
+---
 apiVersion: monitoring.coreos.com/v1
 kind: Probe
 metadata:

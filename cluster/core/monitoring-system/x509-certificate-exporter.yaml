@@ -1,0 +1,37 @@
+---
+# Expiry of the cert-manager CA secret: the Borgs_CA intermediate and the
+# ca.borgs.net root above it. cert-manager only reports the certs it issues.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: x509-certificate-exporter
+  namespace: monitoring-system
+spec:
+  interval: 1h
+  chart:
+    spec:
+      chart: x509-certificate-exporter
+      version: 4.2.6
+      sourceRef:
+        kind: HelmRepository
+        name: enix
+        namespace: flux-system
+      interval: 1h
+  values:
+    secretsExporter:
+      # Opaque, not kubernetes.io/tls; tls.crt holds the intermediate then the root.
+      secretTypes:
+        - type: Opaque
+          key: tls.crt
+      includeNamespaces: [cert-manager]
+      includeSecrets: [ca-key-pair]
+      resources:
+        requests:
+          cpu: 5m
+          memory: 20Mi
+        limits:
+          memory: 64Mi
+    prometheusRules:
+      # A CA rotation means reissuing and redistributing trust, so warn early.
+      warningDaysLeft: 180
+      criticalDaysLeft: 30
