@@ -101,6 +101,10 @@ spec:
               - name: http
                 containerPort: 5000
                 protocol: TCP
+              # Frigate's authenticated port; identity comes from Authelia headers.
+              - name: auth
+                containerPort: 8971
+                protocol: TCP
               - name: rtsp
                 containerPort: 8554
                 protocol: TCP
@@ -183,6 +187,8 @@ spec:
           http:
             port: 5000
             primary: true
+          auth:
+            port: 8971
           rtsp:
             port: 8554
           go2rtc:
@@ -232,7 +238,8 @@ spec:
           hajimari.io/enable: 'true'
           hajimari.io/icon: 'home-automation'
           hajimari.io/appName: 'Frigate'
-          traefik.ingress.kubernetes.io/router.middlewares: network-system-https-redirectscheme@kubernetescrd
+          # Kept for its certificate; everything except dashboard-streams redirects.
+          traefik.ingress.kubernetes.io/router.middlewares: network-system-https-redirectscheme@kubernetescrd,home-automation-frigate-redirect@kubernetescrd
         hosts:
           - host: frigate.${BASE_DOMAIN}
             paths:
@@ -260,6 +267,43 @@ spec:
           - hosts:
               - go2rtc.frigate.${BASE_DOMAIN}
             secretName: go2rtc-frigate-tls
+
+    route:
+      # LAN only. Authelia sets Remote-User/Remote-Groups; Frigate maps groups to roles.
+      internal:
+        hostnames:
+          - frigate.${EXTERNAL_DOMAIN}
+        parentRefs:
+          - name: internal
+            namespace: network-system
+            sectionName: websecure
+        rules:
+          - matches:
+              - path:
+                  type: PathPrefix
+                  value: /
+            filters:
+              - type: ExtensionRef
+                extensionRef:
+                  group: traefik.io
+                  kind: Middleware
+                  name: authelia-forwardauth
+            backendRefs:
+              - identifier: frigate
+                port: 8971
+      internal-http-redirect:
+        hostnames:
+          - frigate.${EXTERNAL_DOMAIN}
+        parentRefs:
+          - name: internal
+            namespace: network-system
+            sectionName: web
+        rules:
+          - filters:
+              - type: RequestRedirect
+                requestRedirect:
+                  scheme: https
+                  statusCode: 301
 
     persistence:
       # DO NOT change this to existingClaim. The frigate-data PVC is owned by
