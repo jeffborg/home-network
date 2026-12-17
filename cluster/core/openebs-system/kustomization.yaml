@@ -7,3 +7,4 @@ resources:
   - lvm-conf.yaml
   - storageclass.yaml
   - storageclass-vgroot.yaml
+  - storageclass-shared.yaml

@@ -1,7 +1,11 @@
 ---
-# Frigate's media on node1's local NVMe (local-lvm); frigate-media-mirror
-# copies it to the NAS, which is the failover copy. Sized for 3 days continuous
-# + 45 days of events (~145 GiB/day continuous, ~7.5 GiB/day events).
+# Frigate's media on node1's local NVMe; frigate-media-mirror copies it to the
+# NAS, which is the failover copy. Sized for 2 days continuous + 45 days of
+# alerts (~145 GiB/day continuous, ~7.5 GiB/day events).
+#
+# The mirror mounts this alongside Frigate, so it needs local-lvm-shared. This
+# volume predates that class and had `shared` patched on its LVMVolume; the
+# class can't change in place, so switch it when the PVC is next recreated.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
