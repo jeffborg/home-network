@@ -9,7 +9,7 @@ spec:
     spec:
       # renovate: registryUrl=https://vmware-tanzu.github.io/helm-charts
       chart: velero
-      version: 11.4.0
+      version: 12.2.5
       sourceRef:
         kind: HelmRepository
         name: vmware-tanzu
@@ -19,10 +19,9 @@ spec:
   values:
     initContainers:
       - name: velero-plugin-for-aws
-        # Must track the server version: velero's compatibility matrix runs the
-        # plugin four minors behind the server, and 1.16<->1.12 is listed
-        # directly rather than extrapolated. Renovate is capped at <1.13 to
-        # match; raise both together, never the plugin alone.
+        # Must track the server version: the plugin runs four minors behind
+        # (1.18 <-> 1.14). Renovate is capped at <1.15 to match; raise both
+        # together, never the plugin alone.
         #
         # History worth keeping, because it is the reason for the cap: v1.14.4
         # was merged while the chart was briefly on v12, and the chart revert
@@ -44,7 +43,7 @@ spec:
         #
         # So the fix is applied now, on the minio location only -- see
         # backup-location-freenas.yaml.
-        image: velero/velero-plugin-for-aws:v1.13.2
+        image: velero/velero-plugin-for-aws:v1.14.5
         imagePullPolicy: IfNotPresent
         volumeMounts:
           - mountPath: /target
@@ -276,44 +275,11 @@ spec:
         limits:
           cpu: 1000m
           memory: 2Gi
-    kubectl:
-      # Image for the pre-upgrade `velero-upgrade-crds` hook Job, which applies
-      # the CRDs before the server rolls. Chart 5.0.0 dropped the other CR
-      # hooks; this one remains, so a bad image here fails the whole release.
-      #
-      # TWO constraints, and both are easy to miss because neither is about
-      # kubectl's version. The hook never runs kubectl from this image: an
-      # initContainer runs
-      #   /bin/sh -c 'cp `which sh` /tmp && cp `which kubectl` /tmp'
-      # and the VELERO container then execs
-      #   /tmp/sh -c '/velero install --crds-only --dry-run -o yaml | /tmp/kubectl apply -f -'
-      # So the two binaries are lifted out of this image and run inside
-      # velero/velero. Therefore this image must:
-      #
-      #  1. CONTAIN A SHELL. Distroless kubectl images cannot even start the
-      #     initContainer: registry.k8s.io/kubectl and rancher/kubectl both fail
-      #     with `stat /bin/sh: no such file or directory`.
-      #  2. BE glibc-BASED, to match velero/velero. An alpine-based image copies
-      #     musl-linked binaries, and the velero container then dies on
-      #     `exec /tmp/sh: no such file or directory` -- the same message for a
-      #     missing ELF interpreter, which is what makes this one so confusing.
-      #     alpine/kubectl:1.33.4 failed exactly here.
-      #
-      # The chart's own default, docker.io/bitnami/kubectl, satisfied both but
-      # its tags no longer pull since Bitnami moved to the archived namespace.
-      #
-      # appscode/kubectl is Debian-based with a shell and publishes five arches
-      # (the job has no nodeSelector, so it can land on a Pi). 1.26 against a
-      # 1.35 API server is outside kubectl's supported +/-1 skew, but the only
-      # operation is `apply` of 13 velero CRDs, verified by running the full
-      # pipeline above against velero/velero:v1.13.2 and re-verified against
-      # v1.17.1 on this hop -- the copied sh and kubectl both still execute
-      # inside the new server image and `velero install --crds-only` still
-      # emits 13 CRDs. Prefer a newer glibc kubectl with a shell if one turns
-      # up; do not "fix" the skew with a distroless or alpine image.
-      image:
-        repository: appscode/kubectl
-        tag: "1.26"
+    # Chart 12.2.5 ships 1.18.2; 1.18.3 fixes fs-backup timeouts leaving every
+    # fs-backup volume in the backup unrestorable. Drop with the next chart.
+    image:
+      repository: velero/velero
+      tag: v1.18.5
     schedules:
       daily:
         disabled: true
