@@ -25,8 +25,8 @@ spec:
       #
       # Naming the controller and primary service keys after the release then
       # stops the flag suffixing those, because the chart does not append an
-      # identifier equal to the release name. The webrtc services and both
-      # Ingresses already render their current names. Net result: nothing is
+      # identifier equal to the release name. The webrtc services and the main
+      # Ingress already render their current names. Net result: nothing is
       # renamed.
       alwaysAppendIdentifierToResourceName: true
     controllers:
@@ -251,22 +251,6 @@ spec:
           - hosts:
               - frigate.${BASE_DOMAIN}
             secretName: frigate-tls
-      go2rtc:
-        className: traefik
-        annotations:
-          cert-manager.io/cluster-issuer: ca-issuer
-          traefik.ingress.kubernetes.io/router.middlewares: network-system-https-redirectscheme@kubernetescrd,home-automation-oauth2-signin@kubernetescrd,home-automation-oauth2-auth@kubernetescrd
-        hosts:
-          - host: go2rtc.frigate.${BASE_DOMAIN}
-            paths:
-              - path: /
-                service:
-                  identifier: frigate
-                  port: go2rtc
-        tls:
-          - hosts:
-              - go2rtc.frigate.${BASE_DOMAIN}
-            secretName: go2rtc-frigate-tls
 
     route:
       # LAN only. Authelia sets Remote-User/Remote-Groups; Frigate maps groups to roles.
@@ -294,6 +278,41 @@ spec:
       internal-http-redirect:
         hostnames:
           - frigate.${EXTERNAL_DOMAIN}
+        parentRefs:
+          - name: internal
+            namespace: network-system
+            sectionName: web
+        rules:
+          - filters:
+              - type: RequestRedirect
+                requestRedirect:
+                  scheme: https
+                  statusCode: 301
+      # go2rtc admin UI; Authelia's default policy leaves it admins-only.
+      go2rtc:
+        hostnames:
+          - go2rtc-frigate.${EXTERNAL_DOMAIN}
+        parentRefs:
+          - name: internal
+            namespace: network-system
+            sectionName: websecure
+        rules:
+          - matches:
+              - path:
+                  type: PathPrefix
+                  value: /
+            filters:
+              - type: ExtensionRef
+                extensionRef:
+                  group: traefik.io
+                  kind: Middleware
+                  name: authelia-forwardauth
+            backendRefs:
+              - identifier: frigate
+                port: 1984
+      go2rtc-http-redirect:
+        hostnames:
+          - go2rtc-frigate.${EXTERNAL_DOMAIN}
         parentRefs:
           - name: internal
             namespace: network-system
