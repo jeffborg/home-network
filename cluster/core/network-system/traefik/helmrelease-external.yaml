@@ -371,7 +371,7 @@ spec:
         crowdsec-bouncer:
           # renovate: datasource=github-releases depName=maxlerebourg/crowdsec-bouncer-traefik-plugin
           moduleName: github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin
-          version: v1.8.4
+          version: v1.8.5
 
     volumes:
       - name: crowdsec-bouncer-key
