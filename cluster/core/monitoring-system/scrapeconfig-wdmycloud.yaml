@@ -1,0 +1,21 @@
+---
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: node-wdmycloud
+  namespace: monitoring-system
+spec:
+  # WD My Cloud Gen1 (offsite backup target): node_exporter on :9100 and the
+  # restic rest-server's own metrics on :8000. Both run on the NAS itself.
+  scrapeInterval: 60s
+  staticConfigs:
+    - targets:
+      - 192.168.10.107:9100
+      labels:
+        job: node-wdmycloud
+        instance: wdmycloud
+    - targets:
+      - 192.168.10.107:8000
+      labels:
+        job: restic-wdmycloud
+        instance: wdmycloud

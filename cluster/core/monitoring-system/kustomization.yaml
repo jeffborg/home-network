@@ -51,6 +51,7 @@ resources:
   - oxidized.yaml
   - ipmi-exporter.yaml
   - snmp-scrapeconfig-idrac.yaml
+  - scrapeconfig-wdmycloud.yaml
   - oauth2-proxy.yaml
   - oauth2-proxy-ingress.yaml
   - oauth2-xhr-ingressroute.yaml
