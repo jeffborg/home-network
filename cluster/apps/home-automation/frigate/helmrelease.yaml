@@ -290,7 +290,8 @@ spec:
       # FAILOVER (node1 dead): comment out the block above, uncomment this one,
       # and move the Coral to another amd64 node.
       # FAILING BACK: while still on the NAS, put the Coral back on node1 and
-      # delete the stale frigate-media PVC; the mirror re-seeds a fresh one.
+      # delete the stale frigate-media PVC, recreating it on local-lvm-shared
+      # (see media-pvc.yaml); the mirror re-seeds it.
       # Switch back once its runs are quick.
       # media:
       #   type: nfs

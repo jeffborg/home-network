@@ -1,0 +1,22 @@
+---
+# `local-lvm` with shared: "yes", which lets more than one pod on the node mount
+# the volume. Without it the driver refuses a second mount ("verifyMount: device
+# already mounted"), even for RWO on the same node. For a volume that a sidecar
+# job reads alongside its app (frigate-media + frigate-media-mirror).
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: local-lvm-shared
+provisioner: local.csi.openebs.io
+allowedTopologies:
+  - matchLabelExpressions:
+      - key: openebs.io/nodename
+        values: [node1, node3]
+parameters:
+  storage: lvm
+  volgroup: vgdata
+  fsType: ext4
+  shared: "yes"
+volumeBindingMode: WaitForFirstConsumer
+reclaimPolicy: Delete
+allowVolumeExpansion: true
