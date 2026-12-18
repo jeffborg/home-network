@@ -1,0 +1,145 @@
+# WD My Cloud rules in wdmycloud-prometheusrule.yaml. node_time_seconds and
+# the SMART read timestamp track the evaluation clock (60 per 1m step) when healthy.
+rule_files: [wdmycloud-rules.yaml]
+evaluation_interval: 1m
+tests:
+  # Healthy: up, clock in sync, plenty of space and RAM, clean disk.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="node-wdmycloud",instance="wdmycloud"}'
+        values: '1x300'
+      - series: 'up{job="restic-wdmycloud",instance="wdmycloud"}'
+        values: '1x300'
+      - series: 'node_boot_time_seconds{job="node-wdmycloud",instance="wdmycloud"}'
+        values: '-86400x300'
+      - series: 'node_time_seconds{job="node-wdmycloud",instance="wdmycloud"}'
+        values: '0+60x300'
+      - series: 'node_filesystem_avail_bytes{job="node-wdmycloud",instance="wdmycloud",mountpoint="/DataVolume"}'
+        values: '500x300'
+      - series: 'node_filesystem_size_bytes{job="node-wdmycloud",instance="wdmycloud",mountpoint="/DataVolume"}'
+        values: '1000x300'
+      - series: 'node_memory_MemFree_bytes{job="node-wdmycloud",instance="wdmycloud"}'
+        values: '40x300'
+      - series: 'node_memory_Buffers_bytes{job="node-wdmycloud",instance="wdmycloud"}'
+        values: '10x300'
+      - series: 'node_memory_Cached_bytes{job="node-wdmycloud",instance="wdmycloud"}'
+        values: '50x300'
+      - series: 'node_memory_MemTotal_bytes{job="node-wdmycloud",instance="wdmycloud"}'
+        values: '226x300'
+      - series: 'smartctl_device_smart_status{job="node-wdmycloud",instance="wdmycloud",device="sda"}'
+        values: '1x300'
+      - series: 'smartctl_device_attribute{job="node-wdmycloud",instance="wdmycloud",device="sda",attribute_name="Reallocated_Sector_Ct",attribute_value_type="raw"}'
+        values: '0x300'
+      - series: 'smartctl_device_temperature{job="node-wdmycloud",instance="wdmycloud",device="sda",temperature_type="current"}'
+        values: '39x300'
+      - series: 'wdmycloud_smart_last_read_timestamp_seconds{job="node-wdmycloud",instance="wdmycloud",device="sda"}'
+        values: '0+60x300'
+    alert_rule_test:
+      - {eval_time: 4h, alertname: WDMyCloudDown, exp_alerts: []}
+      - {eval_time: 4h, alertname: WDMyCloudRestServerDown, exp_alerts: []}
+      - {eval_time: 4h, alertname: WDMyCloudRebooted, exp_alerts: []}
+      - {eval_time: 4h, alertname: WDMyCloudClockSkew, exp_alerts: []}
+      - {eval_time: 4h, alertname: WDMyCloudDiskSpaceLow, exp_alerts: []}
+      - {eval_time: 4h, alertname: WDMyCloudDiskSpaceCritical, exp_alerts: []}
+      - {eval_time: 4h, alertname: WDMyCloudMemoryLow, exp_alerts: []}
+      - {eval_time: 4h, alertname: WDMyCloudDiskSMARTFailed, exp_alerts: []}
+      - {eval_time: 4h, alertname: WDMyCloudDiskBadSectors, exp_alerts: []}
+      - {eval_time: 4h, alertname: WDMyCloudDiskBadSectorsGrowing, exp_alerts: []}
+      - {eval_time: 4h, alertname: WDMyCloudDiskTemperatureHigh, exp_alerts: []}
+      - {eval_time: 4h, alertname: WDMyCloudSMARTStale, exp_alerts: []}
+
+  # Target gone entirely: absent() still fires.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="other"}'
+        values: '1x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: WDMyCloudDown
+        exp_alerts:
+          - exp_labels: {severity: warning, job: node-wdmycloud}
+            exp_annotations:
+              summary: "WD My Cloud (offsite) unreachable for 15m"
+              description: "node_exporter on 192.168.18.143:9100 isn't answering. Either the VPN to the offsite network is down or the NAS is."
+
+  # NAS up but rest-server down; disk nearly full; clock 10 minutes out.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="node-wdmycloud",instance="wdmycloud"}'
+        values: '1x200'
+      - series: 'up{job="restic-wdmycloud",instance="wdmycloud"}'
+        values: '0x200'
+      - series: 'node_time_seconds{job="node-wdmycloud",instance="wdmycloud"}'
+        values: '600+60x200'
+      - series: 'node_filesystem_avail_bytes{job="node-wdmycloud",instance="wdmycloud",mountpoint="/DataVolume"}'
+        values: '20x200'
+      - series: 'node_filesystem_size_bytes{job="node-wdmycloud",instance="wdmycloud",mountpoint="/DataVolume"}'
+        values: '1000x200'
+    alert_rule_test:
+      - eval_time: 3h
+        alertname: WDMyCloudRestServerDown
+        exp_alerts:
+          - exp_labels: {severity: warning, job: restic-wdmycloud, instance: wdmycloud}
+            exp_annotations:
+              summary: "restic rest-server on the WD My Cloud is down"
+              description: "The NAS is up but :8000 isn't answering, so offsite backups will fail. `ssh wdmycloud /etc/init.d/rest-server restart`."
+      - eval_time: 3h
+        alertname: WDMyCloudClockSkew
+        exp_alerts:
+          - exp_labels: {severity: warning, job: node-wdmycloud, instance: wdmycloud}
+            exp_annotations:
+              summary: "WD My Cloud clock is off by 10m 0s"
+              description: "ntpdate isn't syncing; check DNS on the NAS (/etc/resolv.conf) and `ntpdate-debian -s`."
+      - eval_time: 3h
+        alertname: WDMyCloudDiskSpaceLow
+        exp_alerts:
+          - exp_labels: {severity: warning, job: node-wdmycloud, instance: wdmycloud, mountpoint: /DataVolume}
+            exp_annotations:
+              summary: "WD My Cloud data volume has 2% free"
+              description: "Run `restic forget --prune` from a machine with delete rights (rest-server is append-only)."
+      - eval_time: 3h
+        alertname: WDMyCloudDiskSpaceCritical
+        exp_alerts:
+          - exp_labels: {severity: critical, job: node-wdmycloud, instance: wdmycloud, mountpoint: /DataVolume}
+            exp_annotations:
+              summary: "WD My Cloud data volume has 2% free"
+              description: "Backups will start failing."
+
+  # Disk going bad: SMART fails, a pending sector appears, and runs hot.
+  - interval: 1m
+    input_series:
+      - series: 'smartctl_device_smart_status{job="node-wdmycloud",instance="wdmycloud",device="sda"}'
+        values: '1x60 0x60'
+      - series: 'smartctl_device_attribute{job="node-wdmycloud",instance="wdmycloud",device="sda",attribute_name="Current_Pending_Sector",attribute_value_type="raw"}'
+        values: '0x60 8x60'
+      - series: 'smartctl_device_temperature{job="node-wdmycloud",instance="wdmycloud",device="sda",temperature_type="current"}'
+        values: '58x120'
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: WDMyCloudDiskSMARTFailed
+        exp_alerts:
+          - exp_labels: {severity: critical, job: node-wdmycloud, instance: wdmycloud, device: sda}
+            exp_annotations:
+              summary: "WD My Cloud disk sda fails its SMART health check"
+              description: "The drive predicts its own failure. Replace it; the offsite copy is at risk."
+      - eval_time: 2h
+        alertname: WDMyCloudDiskBadSectors
+        exp_alerts:
+          - exp_labels: {severity: warning, job: node-wdmycloud, instance: wdmycloud, device: sda, attribute_name: Current_Pending_Sector, attribute_value_type: raw}
+            exp_annotations:
+              summary: "WD My Cloud disk sda: Current_Pending_Sector = 8"
+              description: "An old drive developing bad sectors. Watch for growth and plan a replacement."
+      - eval_time: 2h
+        alertname: WDMyCloudDiskBadSectorsGrowing
+        exp_alerts:
+          - exp_labels: {severity: critical, job: node-wdmycloud, instance: wdmycloud, device: sda, attribute_name: Current_Pending_Sector, attribute_value_type: raw}
+            exp_annotations:
+              summary: "WD My Cloud disk sda: Current_Pending_Sector grew by 8 in a day"
+              description: "Growing bad-sector counts usually precede failure. Replace the drive."
+      - eval_time: 2h
+        alertname: WDMyCloudDiskTemperatureHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, job: node-wdmycloud, instance: wdmycloud, device: sda, temperature_type: current}
+            exp_annotations:
+              summary: "WD My Cloud disk at 58C"
+              description: "Fanless enclosure; make sure it isn't boxed in or in the sun."

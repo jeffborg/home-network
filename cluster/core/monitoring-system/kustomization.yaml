@@ -52,6 +52,7 @@ resources:
   - ipmi-exporter.yaml
   - snmp-scrapeconfig-idrac.yaml
   - scrapeconfig-wdmycloud.yaml
+  - wdmycloud-prometheusrule.yaml
   - oauth2-proxy.yaml
   - oauth2-proxy-ingress.yaml
   - oauth2-xhr-ingressroute.yaml
@@ -90,6 +91,9 @@ configMapGenerator:
   - name: grafana-dashboard-airmax-links
     files:
       - dashboards/airmax-links.json
+  - name: grafana-dashboard-wdmycloud
+    files:
+      - dashboards/wdmycloud.json
   - name: grafana-dashboard-unifi
     files:
       - dashboards/unifi.json
