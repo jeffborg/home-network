@@ -10,6 +10,7 @@ yq '.spec' cluster/core/monitoring-system/snmp-prometheusrule.yaml > "$work/snmp
 yq '.spec' cluster/core/monitoring-system/unifi-prometheusrule.yaml > "$work/unifi-rules.yaml"
 yq '.spec' cluster/core/monitoring-system/piraeus-prometheusrule.yaml > "$work/piraeus-rules.yaml"
 yq '.spec' cluster/core/monitoring-system/mariadb-prometheusrule.yaml > "$work/mariadb-rules.yaml"
+yq '.spec' cluster/core/monitoring-system/wdmycloud-prometheusrule.yaml > "$work/wdmycloud-rules.yaml"
 cp tests/prometheus/*.test.yaml "$work/"
 chmod -R a+rX "$work"  # promtool runs as nobody
 cd "$work"

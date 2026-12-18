@@ -1,0 +1,125 @@
+---
+# WD My Cloud Gen1, the offsite restic target. node_exporter (job=node-wdmycloud)
+# carries SMART via a textfile cron on the NAS, using smartctl_exporter's metric
+# names; the cron skips a sleeping drive, so readings can lag while it's in standby.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: wdmycloud-alerts
+  namespace: monitoring-system
+  labels:
+    prometheus: k8s
+    role: alert-rules
+spec:
+  groups:
+    - name: wdmycloud.rules
+      rules:
+        - alert: WDMyCloudDown
+          # Offsite over the VPN, so give a link blip time to recover.
+          expr: up{job="node-wdmycloud"} == 0 or absent(up{job="node-wdmycloud"})
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "WD My Cloud (offsite) unreachable for 15m"
+            description: "node_exporter on 192.168.18.143:9100 isn't answering. Either the VPN to the offsite network is down or the NAS is."
+        - alert: WDMyCloudRestServerDown
+          expr: up{job="restic-wdmycloud"} == 0 and on () up{job="node-wdmycloud"} == 1
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "restic rest-server on the WD My Cloud is down"
+            description: "The NAS is up but :8000 isn't answering, so offsite backups will fail. `ssh wdmycloud /etc/init.d/rest-server restart`."
+        - alert: WDMyCloudRebooted
+          expr: time() - node_boot_time_seconds{job="node-wdmycloud"} < 900
+          labels:
+            severity: warning
+          annotations:
+            summary: "WD My Cloud rebooted {{ $value | humanizeDuration }} ago"
+            description: "Power cut offsite, or the box crashed. It has no working RTC, so check WDMyCloudClockSkew too."
+        - alert: WDMyCloudClockSkew
+          # No working RTC: the clock relies on ntpdate at boot and hourly.
+          expr: abs(node_time_seconds{job="node-wdmycloud"} - timestamp(node_time_seconds{job="node-wdmycloud"})) > 300
+          for: 2h
+          labels:
+            severity: warning
+          annotations:
+            summary: "WD My Cloud clock is off by {{ $value | humanizeDuration }}"
+            description: "ntpdate isn't syncing; check DNS on the NAS (/etc/resolv.conf) and `ntpdate-debian -s`."
+        - alert: WDMyCloudDiskSpaceLow
+          expr: |
+            node_filesystem_avail_bytes{job="node-wdmycloud",mountpoint="/DataVolume"}
+              / node_filesystem_size_bytes{job="node-wdmycloud",mountpoint="/DataVolume"} < 0.10
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "WD My Cloud data volume has {{ $value | humanizePercentage }} free"
+            description: "Run `restic forget --prune` from a machine with delete rights (rest-server is append-only)."
+        - alert: WDMyCloudDiskSpaceCritical
+          expr: |
+            node_filesystem_avail_bytes{job="node-wdmycloud",mountpoint="/DataVolume"}
+              / node_filesystem_size_bytes{job="node-wdmycloud",mountpoint="/DataVolume"} < 0.03
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: "WD My Cloud data volume has {{ $value | humanizePercentage }} free"
+            description: "Backups will start failing."
+        - alert: WDMyCloudMemoryLow
+          # Kernel 3.2 has no MemAvailable.
+          expr: |
+            (node_memory_MemFree_bytes{job="node-wdmycloud"} + node_memory_Buffers_bytes{job="node-wdmycloud"} + node_memory_Cached_bytes{job="node-wdmycloud"})
+              / node_memory_MemTotal_bytes{job="node-wdmycloud"} < 0.10
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "WD My Cloud has {{ $value | humanizePercentage }} of its 256MB RAM free"
+            description: "Check `ps -eo rss,args --sort=-rss | head` on the NAS for a runaway WD daemon."
+        - alert: WDMyCloudDiskSMARTFailed
+          expr: smartctl_device_smart_status{job="node-wdmycloud"} == 0
+          labels:
+            severity: critical
+          annotations:
+            summary: "WD My Cloud disk {{ $labels.device }} fails its SMART health check"
+            description: "The drive predicts its own failure. Replace it; the offsite copy is at risk."
+        - alert: WDMyCloudDiskBadSectors
+          expr: |
+            smartctl_device_attribute{job="node-wdmycloud",attribute_value_type="raw",
+              attribute_name=~"Reallocated_Sector_Ct|Current_Pending_Sector|Offline_Uncorrectable"} > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: "WD My Cloud disk {{ $labels.device }}: {{ $labels.attribute_name }} = {{ $value }}"
+            description: "An old drive developing bad sectors. Watch for growth and plan a replacement."
+        - alert: WDMyCloudDiskBadSectorsGrowing
+          # Gauges, not counters (pending sectors can clear), so max - min, not increase().
+          expr: |
+            max_over_time(smartctl_device_attribute{job="node-wdmycloud",attribute_value_type="raw",
+              attribute_name=~"Reallocated_Sector_Ct|Current_Pending_Sector|Offline_Uncorrectable"}[1d])
+            - min_over_time(smartctl_device_attribute{job="node-wdmycloud",attribute_value_type="raw",
+              attribute_name=~"Reallocated_Sector_Ct|Current_Pending_Sector|Offline_Uncorrectable"}[1d]) > 0
+          labels:
+            severity: critical
+          annotations:
+            summary: "WD My Cloud disk {{ $labels.device }}: {{ $labels.attribute_name }} grew by {{ $value }} in a day"
+            description: "Growing bad-sector counts usually precede failure. Replace the drive."
+        - alert: WDMyCloudDiskTemperatureHigh
+          # WD Red (WD20EFRX) is rated to 65C; the enclosure has no fan.
+          expr: smartctl_device_temperature{job="node-wdmycloud",temperature_type="current"} > 55
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "WD My Cloud disk at {{ $value }}C"
+            description: "Fanless enclosure; make sure it isn't boxed in or in the sun."
+        - alert: WDMyCloudSMARTStale
+          # The cron skips a sleeping drive, but daily backups wake it.
+          expr: time() - wdmycloud_smart_last_read_timestamp_seconds{job="node-wdmycloud"} > 3 * 86400
+          labels:
+            severity: warning
+          annotations:
+            summary: "WD My Cloud SMART readings are {{ $value | humanizeDuration }} old"
+            description: "Either the drive hasn't woken in 3 days (no backups landing?) or /etc/cron.d/smart-textfile isn't running."
