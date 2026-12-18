@@ -149,6 +149,11 @@ spec:
             disabled: true
       totp:
         issuer: borgs.net
+      # ip as well as user, so spraying many usernames from one address is banned too.
+      regulation:
+        modes:
+          - user
+          - ip
       # One group per app category, password-only on that category's hosts.
       # admins skip those rules (not in the groups) and fall to the catch-all,
       # so they keep 2FA everywhere. Anyone else is denied.

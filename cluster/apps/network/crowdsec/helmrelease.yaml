@@ -85,9 +85,15 @@ spec:
           query: '{namespace="network-system", container="traefik-external"}'
           labels:
             type: traefik
+        # Failed logins become IP bans at traefik-external's bouncer.
+        - source: loki
+          url: http://loki.monitoring-system.svc.cluster.local:3100
+          query: '{namespace="auth-system", container="authelia"}'
+          labels:
+            type: authelia
       env:
         - name: COLLECTIONS
-          value: crowdsecurity/traefik
+          value: crowdsecurity/traefik LePresidente/authelia
       resources:
         requests:
           cpu: 50m
