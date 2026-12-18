@@ -233,6 +233,6 @@
         description: code-server (Authelia)
         icon: mdi-code-braces
     - go2rtc:
-        href: https://go2rtc.frigate.${BASE_DOMAIN}
+        href: https://go2rtc-frigate.${EXTERNAL_DOMAIN}
         description: Stream debug (Authelia)
         icon: mdi-video-wireless
