@@ -1,0 +1,57 @@
+# Shared by Valkey (requirepass) and Authelia (session.redis.password).
+apiVersion: v1
+kind: Secret
+metadata:
+    name: authelia-valkey
+    namespace: auth-system
+type: Opaque
+stringData:
+    password: ENC[AES256_GCM,data:zZURyCpHlMMLF2dPFi16FQg5CPBi79ncfbK35WT594AxgmFtyz6ruA27scf0UGsTQZrAiK8GClDkOA3iiK9kQw==,iv:offr31XRNdWW07el1I0R+JuijoYV9IDxeSNT7C9QRBQ=,tag:/QVFGaADoKcubmBUe1T1gw==,type:str]
+sops:
+    encrypted_regex: ((?i)(pass|secret($|[^N])|key|token|^data$|^stringData))
+    lastmodified: "2026-12-18T02:08:44Z"
+    mac: ENC[AES256_GCM,data:Jm00M/vh559yF25qafykt523e3NYgVGQUYJIrQRSTynkswqHvVJ+Gz3eI4551XVQp/JEfYfI2yMhMecPrXlR+KCp7ofrcTLbfeswwj3oG+R9rEe+kSj7kNV3pY0u00XSi9hAdQzcHmyaBH5DEovQWIDPrIEK+CuFpNUSQaAebkw=,iv:b+93Lj+kt+/Y8M9Egf+PWublOuM8SbRNzy8CHhebb54=,tag:EzrF3lOg8mLObsZC9iqIig==,type:str]
+    pgp:
+        - created_at: "2026-12-18T02:08:44Z"
+          enc: |-
+            -----BEGIN PGP MESSAGE-----
+
+            hQILA/M6fje6Wa1jAQ/zBdCS4xXTvzIAQqIJqVDWvXh3kQUzOTTb/Jrv3YE1MYJv
+            eyJHAmQSPJaAkTD+R07rAXpfwyJHJUJ8pU/NDfHPcC3sS9H12i9EvBOOiCePnoQE
+            PxFGc8f1pU+yvY9pKwck1RZgbjDJXCcbs1ycWp6KZ5U1SakZOWWEYsSzETaokR8Y
+            5NLB6LPsI9FAJ7+eynOJH7mPtpzHrWuQ9m45mKpqNwEcyNl0ViFs+KaN/MFn/VVQ
+            QOTQU8qU0DDPR7zQxtT6slNuwFB/+kafly8sAtn5guCfT2K0jYg2jHY6wqrjUiYe
+            3O9TTqKAwAXnM7Xb1O/B6P9O59uVzlJe62fEJB4bLjjzM53keSDcqyhzvjrfa6gh
+            /zrrdkDl+rXA6kke917qtyrozInpYPUkG0KUcpCEhfsJrMJlSspx0JSYo4Ysl0FQ
+            UabJ+rrtbOEJCQB8gSoUV2zkKre9cyrxWsLK6XSz1YPPylDc92i9RxTrk132PanQ
+            YjXUNZZiCZ7/Fb1WZW4vKXmPRlbaksAOToaxyVY937vcaa8zyV7tHZOonSOR3zPh
+            FX2wi5MylhiwAdZE1K5L6/ohAovymqDnAck2KKPZdEolQdz+fZaI8v7ANIWqaZqG
+            gi7+y2ATW/T5uUiUERu0WYNLrpi/ijwmzGLW4L2w3NLCF+BcYM3PXM9hZgTLtNRo
+            AQkCEOB6ovwpGhTPiXcKMHW2h8QmrXKPDNPxMPaBPwmbTg3UtbvUsCr4w5ilqg3F
+            8y14XbqRLg9AOU1/0E4MSchIr9IeLPuhwJS5alNRk35z7KhFWb0Rv9QGM6hN+RZy
+            FbiW9IlQypA=
+            =MGzy
+            -----END PGP MESSAGE-----
+          fp: E1B9ED7DD949E306B657E2EB001154C49571BA66
+        - created_at: "2026-12-18T02:08:44Z"
+          enc: |-
+            -----BEGIN PGP MESSAGE-----
+
+            hQILA/wevS2MWPqcAQ/1GufJu077paRhP8WEaiHiTbaxSZmBU9jKT3Ab77/OstWP
+            +mUTlFWisQJB2cXm0R+EcfdPDz+U3Q6e8Rgh2cXL62UrIguveBLJ/0iYDI4vltvi
+            oZ9XUYt2GW+l7jdaEKCsYRSdeADcv82sjmFlYzLEeRq1pWI5U0z0RjFX/gmMp+/H
+            4+7QeO5hP4UVpxGMruzNZHx7I6aJU2qpAukzglPww8Em47DgvOb08wkccg7zcZv1
+            MMRtiNyfFEe29GLuHTirb6iD6YraRSS1fODEuj9hKAorlxpBO24S9BpKm71NGqsC
+            yphKoKVI8htdzqpUXnErdK9VjDO52M/4d3A0muduywRN32FyO7GOukqI61BOsn8O
+            d0MTKfZFiDRpNuGGkL4gRl5T8jqi8MI6OjfoIXy0Y9cpch2u6vgjStZ+ysyFvJeG
+            iv+oAvKtDJnch7UJkfO1wGIATGKZx6pVmtpzG+RBfEqEqrOQIuUSKEvuuPnjUpvu
+            eSOpDiLgAgBGRh0UPXkWM69TxeIQXAhhn9fohjklh5gPRisUVFPe57VORfug2f6B
+            FBtltdSOWRmPGvc9sVnHS4Wt7xWgziARmnaJnD+GgYeQzm1YxcaylHrLCmoedHla
+            JVG+Ra/Zk63pxd5x5Aza3Hct9xHfqfJYuhEw3imb4IOqawq2obEGWlT8991hONRo
+            AQkCEPDb/rZIUpixQNS0rGtx0gMVN0uGO0Qhp7HGRQIzgMrrsO56MUYfVcMReQ+W
+            4gq9RwAkaiF1D+qlXGcDw1j2+Oy4YOiYCwMOWpsuGCfeUPzPV2bC/cNzuX6FSFm+
+            wQoikW8v8yk=
+            =ctvO
+            -----END PGP MESSAGE-----
+          fp: DC28FBF0B880CCFC8CC1F5144447FB4C8CBA9DE0
+    version: 3.13.2
