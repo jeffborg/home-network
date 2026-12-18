@@ -6,6 +6,8 @@ resources:
   - authelia-secrets.sops.yaml
   - authelia-oidc.sops.yaml
   - authelia-oidc-teslamate-grafana.sops.yaml
+  - authelia-valkey.sops.yaml
+  - valkey.yaml
   - helmrelease.yaml
   - httproute.yaml
   - dnsendpoint.yaml

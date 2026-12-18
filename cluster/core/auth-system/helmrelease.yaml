@@ -49,6 +49,7 @@ spec:
         # Its own Secret because authelia-oidc.sops.yaml cannot be edited
         # without decrypting it. Mounts at /secrets/<this name>/.
         authelia-oidc-teslamate-grafana: {}
+        authelia-valkey: {}
         # LDAP bind password only; the Secret is LLDAP's.
         lldap-secrets:
           items:
@@ -404,19 +405,13 @@ spec:
                 - groups
               consent_mode: implicit
       session:
-        # Sessions are held in memory: `storage.local` below is the SQLite
-        # database for users, 2FA devices and preferences, not for sessions,
-        # and no Redis is configured. So **every restart of this pod signs
-        # everyone out of the portal** — any config change here, a node
-        # reschedule, an image bump. Sessions already minted by a per-host
-        # proxy survive (they are that proxy's own cookie), but the next app
-        # that needs the portal will ask for a full login.
-        #
-        # That is the trade-off for not running Redis just for this; it is
-        # recorded in #3097. It also means the lifetimes below should be
-        # generous, or an ordinary day of poking at the cluster turns into
-        # repeated TOTP prompts: 1 hour with 15 minutes of inactivity meant a
-        # coffee break cost a re-login.
+        # Sessions live in Valkey (valkey.yaml), so restarting this pod keeps everyone signed in.
+        redis:
+          enabled: true
+          host: authelia-valkey.auth-system.svc.cluster.local
+          password:
+            secret_name: authelia-valkey
+            path: password
         # Session-level, not per-cookie. Chart 0.11 made its values schema
         # strict (additionalProperties: false) and the schema does not declare
         # `remember_me` on a cookie entry -- even though the template honours it.
