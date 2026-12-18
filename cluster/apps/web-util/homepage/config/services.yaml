@@ -65,8 +65,8 @@
         description: Second instance
         icon: mdi-home-heart
     - Frigate:
-        href: https://frigate.${BASE_DOMAIN}
-        description: Cameras and detections
+        href: https://frigate.${EXTERNAL_DOMAIN}
+        description: Cameras and detections (Authelia)
         icon: mdi-cctv
     - Scrypted:
         href: https://scrypted.${EXTERNAL_DOMAIN}

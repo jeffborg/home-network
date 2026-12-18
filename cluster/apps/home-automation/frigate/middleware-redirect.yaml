@@ -1,0 +1,12 @@
+---
+# frigate.${BASE_DOMAIN} -> frigate.${EXTERNAL_DOMAIN}, path kept.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: frigate-redirect
+  namespace: home-automation
+spec:
+  redirectRegex:
+    regex: ^https?://[^/]+/(.*)
+    replacement: https://frigate.${EXTERNAL_DOMAIN}/$1
+    permanent: false

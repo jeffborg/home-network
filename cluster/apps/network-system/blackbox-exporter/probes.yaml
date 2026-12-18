@@ -50,7 +50,6 @@ spec:
       static:
         - https://homeassistant.${BASE_DOMAIN}/
         - https://evcc.${BASE_DOMAIN}/
-        - https://frigate.${BASE_DOMAIN}/
         - https://longhorn.${BASE_DOMAIN}/
 ---
 apiVersion: monitoring.coreos.com/v1
@@ -72,6 +71,7 @@ spec:
         - https://start.${EXTERNAL_DOMAIN}/
         - https://homeassistant.${EXTERNAL_DOMAIN}/
         - https://photos.${EXTERNAL_DOMAIN}/
+        - https://frigate.${EXTERNAL_DOMAIN}/
 ---
 # Certs renewed outside cert-manager, probed for expiry (TlsCertExpiringSoon).
 apiVersion: monitoring.coreos.com/v1

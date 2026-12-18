@@ -177,6 +177,11 @@ spec:
               - signtools.${EXTERNAL_DOMAIN}
             subject: group:utilities
             policy: one_factor
+          # Frigate restricts this group to its own cameras (proxy role_map).
+          - domain:
+              - frigate.${EXTERNAL_DOMAIN}
+            subject: group:frigate-dad
+            policy: one_factor
           - domain_regex: '.*'
             subject: group:admins
             policy: two_factor
