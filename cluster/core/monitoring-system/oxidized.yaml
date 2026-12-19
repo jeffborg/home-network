@@ -41,7 +41,7 @@ spec:
           render:
             image: &image
               repository: oxidized/oxidized
-              tag: 0.38.1
+              tag: 1.0.0
             command: ["ruby", "-rjson", "-e"]
             args:
               - |
