@@ -149,22 +149,10 @@ spec:
     # years.
     snapshotsEnabled: false
     configuration:
-      # Chart 4.x made backupStorageLocation a LIST and moved `provider` into
-      # each entry; `configuration.provider` no longer exists. The chart detects
-      # the old shape and refuses to render rather than silently dropping it.
-      #
-      # `name: default` is explicit now. Chart 2.x defaulted the name when none
-      # was given, which is what the live `default` BSL is. Spelling it out keeps
-      # this entry pointing at the same object instead of creating a second one.
-      # The `backblaze` and `minio` locations are separate standalone manifests
-      # in this directory and are untouched by the chart.
-      backupStorageLocation:
-        - name: default
-          provider: aws
-          bucket: ${VELERO_BACKUP_BUCKET}
-          default: false
-          config:
-            region: ${AWS_REGION}
+      # The backblaze and minio BSLs are standalone manifests here; the 2021 AWS S3 one is retired.
+      backupStorageLocation: []
+      # Un-named backups (ad-hoc `velero backup create`) land on the NAS.
+      defaultBackupStorageLocation: minio
       # Switched from restic to kopia (#3378). This was deliberately pinned to
       # restic when the chart was first adopted, because switching would orphan
       # the existing repositories and re-upload everything. That cost was paid
