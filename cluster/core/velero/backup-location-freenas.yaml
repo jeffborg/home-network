@@ -30,10 +30,5 @@ spec:
   credential:
     name: minio-credentials
     key: minio
-  # Inert, and left as-is only to avoid changing intent: velero's BSL controller
-  # owns spec.default and drives it from --default-backup-storage-location, which
-  # the server does not pass and so defaults to the location literally named
-  # "default". So live minio reads default=<none> and the chart's `default`
-  # location is the real default, permanently. Nothing depends on it either way
-  # -- both schedules name storageLocation explicitly.
+  # Matches the server's --default-backup-storage-location.
   default: true
