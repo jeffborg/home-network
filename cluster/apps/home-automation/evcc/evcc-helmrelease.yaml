@@ -55,7 +55,7 @@ spec:
           app:
             image:
               repository: ghcr.io/jeffborg/evcc
-              tag: "0.321.0.1"
+              tag: "0.321.1.0"
               pullPolicy: IfNotPresent
             args:
               - '--config'
@@ -117,7 +117,7 @@ spec:
           codeserver:
             image:
               repository: codercom/code-server
-              tag: "4.150.0"
+              tag: "4.151.0"
             args:
               - --auth
               - "none"

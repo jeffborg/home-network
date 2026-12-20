@@ -4,5 +4,9 @@ kind: Kustomization
 resources:
     - secrets.yaml
     - helmrelease.yaml
+    - middleware-redirect.yaml
+    - media-pvc.yaml
+    - media-mirror.yaml
     - servicemonitor.yaml
+    - dashboard-streams-ingressroute.yaml
     - prometheusrule.yaml

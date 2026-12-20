@@ -9,6 +9,7 @@ resources:
   - ipmi-exporter-secret.sops.yaml
   - airos-exporter-secret.sops.yaml
   - helmrelease.yaml
+  - x509-certificate-exporter.yaml
   - loki.yaml
   - alloy.yaml
   - alloy-syslog.yaml
@@ -50,6 +51,8 @@ resources:
   - oxidized.yaml
   - ipmi-exporter.yaml
   - snmp-scrapeconfig-idrac.yaml
+  - scrapeconfig-wdmycloud.yaml
+  - wdmycloud-prometheusrule.yaml
   - oauth2-proxy.yaml
   - oauth2-proxy-ingress.yaml
   - oauth2-xhr-ingressroute.yaml
@@ -88,6 +91,9 @@ configMapGenerator:
   - name: grafana-dashboard-airmax-links
     files:
       - dashboards/airmax-links.json
+  - name: grafana-dashboard-wdmycloud
+    files:
+      - dashboards/wdmycloud.json
   - name: grafana-dashboard-unifi
     files:
       - dashboards/unifi.json

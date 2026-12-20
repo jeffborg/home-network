@@ -80,7 +80,7 @@ spec:
           restartPolicy: Never
           containers:
             - name: restart
-              image: alpine/kubectl:1.37.4
+              image: alpine/kubectl:1.38.0
               command:
                 - /bin/sh
                 - -ec
@@ -128,7 +128,7 @@ spec:
           restartPolicy: Never
           containers:
             - name: restart
-              image: alpine/kubectl:1.37.4
+              image: alpine/kubectl:1.38.0
               command:
                 - /bin/sh
                 - -ec

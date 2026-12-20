@@ -54,7 +54,7 @@ spec:
             nameOverride: esphome
             image:
               repository: esphome/esphome
-              tag: 2026.11.3
+              tag: 2026.12.1
               pullPolicy: IfNotPresent
             env:
               TZ: Australia/Sydney
@@ -68,7 +68,7 @@ spec:
                 protocol: TCP
             resources:
               limits:
-                cpu: 1
+                cpu: 2
                 memory: 2Gi
               requests:
                 cpu: 128m
@@ -130,7 +130,7 @@ spec:
           codeserver:
             image:
               repository: codercom/code-server
-              tag: 4.150.0
+              tag: 4.151.0
               pullPolicy: IfNotPresent
             args:
               - --auth
@@ -226,8 +226,8 @@ spec:
       config:
         enabled: true
         type: persistentVolumeClaim
-        size: 4Gi
-        storageClass: longhorn
+        size: 1Gi
+        storageClass: linstor-r3
         # ReadWriteOnce was the old chart's default rather than a setting of
         # ours; spelled out because app-template has no default.
         accessMode: ReadWriteOnce
@@ -237,3 +237,12 @@ spec:
         # reproduces the old chart's pod spec exactly.
         globalMounts:
           - path: /config
+      # Build cache only; rebuilt on demand, so kept off the PVC.
+      build:
+        type: emptyDir
+        # Exceeding it evicts the pod, which just clears the cache.
+        sizeLimit: 8Gi
+        advancedMounts:
+          esphome:
+            app:
+              - path: /config/.esphome

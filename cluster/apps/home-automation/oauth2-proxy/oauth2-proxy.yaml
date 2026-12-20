@@ -57,7 +57,6 @@ spec:
             - --whitelist-domain=config.evcc.${BASE_DOMAIN}
             - --whitelist-domain=config.homeassistant.${BASE_DOMAIN}
             - --whitelist-domain=config.homeassistant-dad.${BASE_DOMAIN}
-            - --whitelist-domain=go2rtc.frigate.${BASE_DOMAIN}
             - --whitelist-domain=esphome.${BASE_DOMAIN}
             - --whitelist-domain=node-red.${BASE_DOMAIN}
             - --skip-provider-button=true

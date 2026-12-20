@@ -40,7 +40,7 @@ spec:
                       "--only-binary=:all:", "--target", "/deps"]
             args:
               # renovate: datasource=pypi depName=airos
-              - airos==0.7.0
+              - airos==0.8.2
             env:
               HOME: /tmp
             securityContext:

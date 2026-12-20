@@ -1269,7 +1269,7 @@
           "displayType": "Regular",
           "displayValueWithAlias": "Never",
           "exemplar": true,
-          "expr": "drbd_resource_resources{node=~\"$node\"}",
+          "expr": "max by(node) (drbd_resource_resources{node=~\"$node\"})",
           "legendFormat": "{{node}}",
           "refId": "A",
           "units": "none",
@@ -1898,7 +1898,7 @@
       "targets": [
         {
           "exemplar": false,
-          "expr": "sum(drbd_peerdevice_outofsync_bytes{node=~\"$node\"}) by(name, node) > 0",
+          "expr": "(label_replace(sum by(name, node, conn_name) (drbd_peerdevice_outofsync_bytes{node=~\"$node\"}) > 0, \"persistentvolume\", \"$1\", \"name\", \"(.*)\") * on(persistentvolume) group_left(claim_namespace, claim) label_replace(kube_persistentvolume_claim_ref, \"claim\", \"$1\", \"name\", \"(.*)\")) or on(persistentvolume) label_replace(sum by(name, node, conn_name) (drbd_peerdevice_outofsync_bytes{node=~\"$node\"}) > 0, \"persistentvolume\", \"$1\", \"name\", \"(.*)\")",
           "format": "table",
           "hide": false,
           "instant": true,
@@ -1912,17 +1912,24 @@
           "id": "organize",
           "options": {
             "excludeByName": {
-              "Time": true
+              "Time": true,
+              "persistentvolume": true
             },
             "indexByName": {
               "Time": 0,
-              "Value": 3,
-              "name": 1,
-              "node": 2
+              "Value": 6,
+              "claim": 2,
+              "claim_namespace": 1,
+              "conn_name": 5,
+              "name": 3,
+              "node": 4
             },
             "renameByName": {
               "Time": "",
               "Value": "Out of Sync",
+              "claim": "PVC",
+              "claim_namespace": "Namespace",
+              "conn_name": "Peer",
               "instance": "Host",
               "name": "DRBD Resource",
               "node": "Node"

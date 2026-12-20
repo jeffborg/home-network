@@ -47,3 +47,7 @@ spec:
     # both legitimately embed their own pages in iframes, and DENY breaks that.
     customFrameOptionsValue: SAMEORIGIN
     referrerPolicy: strict-origin-when-cross-origin
+    # Keep every public host out of search indexes. Deliberately no robots.txt
+    # Disallow: a crawler that can't fetch a page never sees this header.
+    customResponseHeaders:
+      X-Robots-Tag: "noindex, nofollow, noarchive, nosnippet"

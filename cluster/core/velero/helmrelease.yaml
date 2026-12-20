@@ -99,6 +99,15 @@ spec:
               severity: warning
             annotations:
               summary: 'Velero schedule {{ $labels.schedule }} completed with warnings - a volume may have been skipped'
+          # GC retries expired backups hourly, so only a deletion that keeps failing for 3h fires.
+          - alert: VeleroBackupDeletionFailing
+            expr: sum by (schedule) (increase(velero_backup_deletion_failure_total[2h])) > 0
+            for: 3h
+            labels:
+              severity: warning
+            annotations:
+              summary: 'Velero keeps failing to delete expired {{ $labels.schedule }} backups'
+              description: 'Expired backups are stuck in Deleting and their repo data is not freed. Check the DeleteBackupRequest errors; "BLOB not found" means a stale kopia cache in the velero server pod.'
           # 36h, against daily schedules at 15:30 and 17:00, so one missed run is
           # not an alert but two are. Only fires once a schedule has succeeded at
           # least once: the counters above cover a schedule that never works.
@@ -248,6 +257,9 @@ spec:
       limits:
         cpu: 2000m
         memory: 2Gi
+    # velero#10614: kopia's list cache never expires on arm64, so snapshot deletes hit pruned blobs. Drop at 1.19.
+    nodeSelector:
+      kubernetes.io/arch: amd64
     # Renamed in chart 4.x: velero 1.10 replaced the restic daemonset with the
     # node-agent. Same component, same job; `uploaderType` above is what decides
     # which uploader it runs, and it now says kopia.

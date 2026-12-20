@@ -65,8 +65,8 @@
         description: Second instance
         icon: mdi-home-heart
     - Frigate:
-        href: https://frigate.${BASE_DOMAIN}
-        description: Cameras and detections
+        href: https://frigate.${EXTERNAL_DOMAIN}
+        description: Cameras and detections (Authelia)
         icon: mdi-cctv
     - Scrypted:
         href: https://scrypted.${EXTERNAL_DOMAIN}
@@ -171,7 +171,7 @@
         description: DNS and blocking
         icon: mdi-dns
     - UniFi:
-        href: https://unifi.${BASE_DOMAIN}
+        href: https://unifi.${EXTERNAL_DOMAIN}
         description: Network controller
         icon: mdi-access-point-network
     - UISP:
@@ -233,6 +233,6 @@
         description: code-server (Authelia)
         icon: mdi-code-braces
     - go2rtc:
-        href: https://go2rtc.frigate.${BASE_DOMAIN}
+        href: https://go2rtc-frigate.${EXTERNAL_DOMAIN}
         description: Stream debug (Authelia)
         icon: mdi-video-wireless

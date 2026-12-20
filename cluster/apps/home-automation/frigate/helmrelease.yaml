@@ -25,8 +25,8 @@ spec:
       #
       # Naming the controller and primary service keys after the release then
       # stops the flag suffixing those, because the chart does not append an
-      # identifier equal to the release name. The webrtc services and both
-      # Ingresses already render their current names. Net result: nothing is
+      # identifier equal to the release name. The webrtc services and the main
+      # Ingress already render their current names. Net result: nothing is
       # renamed.
       alwaysAppendIdentifierToResourceName: true
     controllers:
@@ -63,6 +63,24 @@ spec:
                         operator: In
                         values:
                           - 'true'
+        initContainers:
+          # frigate-media-mirror has pre-seeded the local volume; this copies the
+          # last few hours it hasn't caught up on, then marks the volume as live
+          # (which flips the mirror to push). No-op after that, and on the NAS.
+          catchup:
+            image:
+              repository: rclone/rclone
+              tag: 1.76.1
+            command: ["/bin/sh", "-ec"]
+            args:
+              - |
+                test -e /media/frigate/.is-nas-copy && exit 0
+                test -e /media/frigate/.seeded && exit 0
+                rclone copy /nas /media/frigate --max-age 3h \
+                  --exclude /.seeded --exclude /.is-nas-copy \
+                  --checkers 16 --transfers 8 \
+                  --stats-one-line --stats-log-level NOTICE
+                touch /media/frigate/.seeded
         containers:
           main:
             # Without this the container is renamed to `main`, which would
@@ -82,6 +100,10 @@ spec:
                 protocol: TCP
               - name: http
                 containerPort: 5000
+                protocol: TCP
+              # Frigate's authenticated port; identity comes from Authelia headers.
+              - name: auth
+                containerPort: 8971
                 protocol: TCP
               - name: rtsp
                 containerPort: 8554
@@ -165,6 +187,8 @@ spec:
           http:
             port: 5000
             primary: true
+          auth:
+            port: 8971
           rtsp:
             port: 8554
           go2rtc:
@@ -214,7 +238,8 @@ spec:
           hajimari.io/enable: 'true'
           hajimari.io/icon: 'home-automation'
           hajimari.io/appName: 'Frigate'
-          traefik.ingress.kubernetes.io/router.middlewares: network-system-https-redirectscheme@kubernetescrd
+          # Kept for its certificate; everything except dashboard-streams redirects.
+          traefik.ingress.kubernetes.io/router.middlewares: network-system-https-redirectscheme@kubernetescrd,home-automation-frigate-redirect@kubernetescrd
         hosts:
           - host: frigate.${BASE_DOMAIN}
             paths:
@@ -226,22 +251,78 @@ spec:
           - hosts:
               - frigate.${BASE_DOMAIN}
             secretName: frigate-tls
+
+    route:
+      # LAN only. Authelia sets Remote-User/Remote-Groups; Frigate maps groups to roles.
+      internal:
+        hostnames:
+          - frigate.${EXTERNAL_DOMAIN}
+        parentRefs:
+          - name: internal
+            namespace: network-system
+            sectionName: websecure
+        rules:
+          - matches:
+              - path:
+                  type: PathPrefix
+                  value: /
+            filters:
+              - type: ExtensionRef
+                extensionRef:
+                  group: traefik.io
+                  kind: Middleware
+                  name: authelia-forwardauth
+            backendRefs:
+              - identifier: frigate
+                port: 8971
+      internal-http-redirect:
+        hostnames:
+          - frigate.${EXTERNAL_DOMAIN}
+        parentRefs:
+          - name: internal
+            namespace: network-system
+            sectionName: web
+        rules:
+          - filters:
+              - type: RequestRedirect
+                requestRedirect:
+                  scheme: https
+                  statusCode: 301
+      # go2rtc admin UI; Authelia's default policy leaves it admins-only.
       go2rtc:
-        className: traefik
-        annotations:
-          cert-manager.io/cluster-issuer: ca-issuer
-          traefik.ingress.kubernetes.io/router.middlewares: network-system-https-redirectscheme@kubernetescrd,home-automation-oauth2-signin@kubernetescrd,home-automation-oauth2-auth@kubernetescrd
-        hosts:
-          - host: go2rtc.frigate.${BASE_DOMAIN}
-            paths:
-              - path: /
-                service:
-                  identifier: frigate
-                  port: go2rtc
-        tls:
-          - hosts:
-              - go2rtc.frigate.${BASE_DOMAIN}
-            secretName: go2rtc-frigate-tls
+        hostnames:
+          - go2rtc-frigate.${EXTERNAL_DOMAIN}
+        parentRefs:
+          - name: internal
+            namespace: network-system
+            sectionName: websecure
+        rules:
+          - matches:
+              - path:
+                  type: PathPrefix
+                  value: /
+            filters:
+              - type: ExtensionRef
+                extensionRef:
+                  group: traefik.io
+                  kind: Middleware
+                  name: authelia-forwardauth
+            backendRefs:
+              - identifier: frigate
+                port: 1984
+      go2rtc-http-redirect:
+        hostnames:
+          - go2rtc-frigate.${EXTERNAL_DOMAIN}
+        parentRefs:
+          - name: internal
+            namespace: network-system
+            sectionName: web
+        rules:
+          - filters:
+              - type: RequestRedirect
+                requestRedirect:
+                  scheme: https
+                  statusCode: 301
 
     persistence:
       # DO NOT change this to existingClaim. The frigate-data PVC is owned by
@@ -262,12 +343,36 @@ spec:
         retain: true
         globalMounts:
           - path: /config
+      # ===== MEDIA: local volume (normal) / NAS (failover) =====
+      # Normal: node1's local NVMe, mirrored to the NAS by frigate-media-mirror.
       media:
+        type: persistentVolumeClaim
+        existingClaim: frigate-media
+        globalMounts:
+          - path: /media/frigate
+      # FAILOVER (node1 dead): comment out the block above, uncomment this one,
+      # and move the Coral to another amd64 node.
+      # FAILING BACK: while still on the NAS, put the Coral back on node1 and
+      # delete the stale frigate-media PVC, recreating it on local-lvm-shared
+      # (see media-pvc.yaml); the mirror re-seeds it.
+      # Switch back once its runs are quick.
+      # media:
+      #   type: nfs
+      #   server: nas.home
+      #   path: /mnt/tank/k8s/nfs/pvc-f67a755a-6983-415c-a706-c7d235b395dd
+      #   globalMounts:
+      #     - path: /media/frigate
+      # ==========================================================
+      # The NAS copy, mounted only into the catchup init container.
+      nas:
         type: nfs
         server: nas.home
         path: /mnt/tank/k8s/nfs/pvc-f67a755a-6983-415c-a706-c7d235b395dd
-        globalMounts:
-          - path: /media/frigate
+        advancedMounts:
+          frigate:
+            catchup:
+              - path: /nas
+                readOnly: true
       usb:
         type: hostPath
         hostPath: /dev/usb

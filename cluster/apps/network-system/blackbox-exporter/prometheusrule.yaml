@@ -34,13 +34,22 @@ spec:
             summary: 'Most sampled hosts on the {{ $labels.path }} path are failing'
             description: 'Check traefik, the Gateway and its certificate before the individual apps.'
         - alert: HttpsProbeFailed
-          expr: probe_success{job="blackbox-https"} == 0
+          expr: probe_success{job=~"blackbox-https|blackbox-tls"} == 0
           for: 10m
           labels:
             severity: warning
           annotations:
             summary: '{{ $labels.instance }} is not answering over HTTPS'
             description: 'A TLS verification failure here usually means traefik is serving its default self-signed certificate.'
+        # Earliest in the chain, so a CA nearing expiry fires too. cert-manager certs have their own rules.
+        - alert: TlsCertExpiringSoon
+          expr: probe_ssl_earliest_cert_expiry{job=~"blackbox-https|blackbox-tls"} - time() < 14 * 86400
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: 'TLS certificate on {{ $labels.instance }} expires in {{ $value | humanizeDuration }}'
+            description: 'Served certificate, not a cert-manager one: renew it on the device itself.'
         # Any check down is critical: Pi-hole is the only LAN resolver.
         - alert: PiholeDnsFailing
           expr: probe_success{job="blackbox-pihole"} == 0
@@ -71,7 +80,7 @@ spec:
     - name: blackbox-meta
       rules:
         - alert: BlackboxProbesMissing
-          expr: absent(probe_success{job="blackbox-mqtt"}) or absent(probe_success{job="blackbox-pihole"})
+          expr: absent(probe_success{job="blackbox-mqtt"}) or absent(probe_success{job="blackbox-pihole"}) or absent(probe_ssl_earliest_cert_expiry{job="blackbox-tls"})
           for: 30m
           labels:
             severity: warning

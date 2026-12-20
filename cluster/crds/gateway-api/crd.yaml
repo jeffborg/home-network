@@ -9,7 +9,7 @@ spec:
   # renovate: datasource=github-releases
   url: https://github.com/kubernetes-sigs/gateway-api.git
   ref:
-    tag: v1.7.0
+    tag: v1.7.1
   # config/crd/kustomization.yaml lists the standard channel only.
   ignore: |
     /*

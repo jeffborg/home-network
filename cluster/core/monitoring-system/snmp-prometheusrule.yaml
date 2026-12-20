@@ -79,6 +79,15 @@ spec:
           annotations:
             summary: "Avaya switch chassis is at {{ $value }}C"
             description: "Close to shutdown territory for the switch carrying the cluster."
+        # The agent can drop the temp table while the scrape stays up; the rules above then go blind.
+        - alert: AvayaSwitchTemperatureMissing
+          expr: up{job="snmp-avaya"} == 1 unless on(job) s5ChasTmpSnrTmpValue{job="snmp-avaya"}
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Avaya switch is scraped but reports no chassis temperature"
+            description: "With fans 1-4 dead, temperature is the only heat signal. The SNMP agent has stopped serving the sensor table; check it over telnet, or reboot the switch."
         - alert: AvayaSwitchPoeBudgetHigh
           expr: max(pethMainPseConsumptionPower{job="snmp-avaya"} / pethMainPsePower{job="snmp-avaya"}) > 0.85
           for: 15m

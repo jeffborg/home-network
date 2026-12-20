@@ -1,0 +1,66 @@
+---
+# Session store for Authelia, so a restart of its pod no longer signs everyone out.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: authelia-valkey
+  namespace: auth-system
+spec:
+  interval: 15m
+  chart:
+    spec:
+      # renovate: registryUrl=https://bjw-s-labs.github.io/helm-charts
+      chart: app-template
+      version: 5.4.0
+      sourceRef:
+        kind: HelmRepository
+        name: bjw-s
+        namespace: flux-system
+      interval: 15m
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    defaultPodOptions:
+      annotations:
+        reloader.stakater.com/auto: "true"
+    controllers:
+      valkey:
+        strategy: Recreate
+        containers:
+          valkey:
+            image:
+              repository: docker.io/valkey/valkey
+              tag: 9.2.2
+            env:
+              VALKEY_PASSWORD:
+                secretKeyRef: {name: authelia-valkey, key: password}
+            # AOF on the PVC, so sessions also survive a restart of this pod.
+            args: [--appendonly, "yes", --requirepass, $(VALKEY_PASSWORD)]
+            ports:
+              - name: redis
+                containerPort: 6379
+            resources:
+              requests:
+                cpu: 10m
+                memory: 16Mi
+              limits:
+                memory: 128Mi
+    service:
+      valkey:
+        controller: valkey
+        ports:
+          redis:
+            port: 6379
+    persistence:
+      data:
+        type: persistentVolumeClaim
+        size: 100Mi
+        storageClass: linstor-r3
+        accessMode: ReadWriteOnce
+        retain: true
+        globalMounts:
+          - path: /data

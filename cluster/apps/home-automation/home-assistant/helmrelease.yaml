@@ -104,7 +104,7 @@ spec:
             nameOverride: home-assistant
             image:
               repository: ghcr.io/home-assistant/home-assistant
-              tag: 2026.12.2
+              tag: 2026.12.3
               pullPolicy: IfNotPresent
             env:
               TZ: Australia/Sydney
@@ -246,7 +246,7 @@ spec:
           codeserver:
             image:
               repository: codercom/code-server
-              tag: 4.150.0
+              tag: 4.151.0
               pullPolicy: IfNotPresent
             args:
               - --auth
