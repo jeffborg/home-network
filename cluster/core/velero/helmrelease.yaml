@@ -249,6 +249,9 @@ spec:
       limits:
         cpu: 2000m
         memory: 2Gi
+    # velero#10614: kopia's list cache never expires on arm64, so snapshot deletes hit pruned blobs. Drop at 1.19.
+    nodeSelector:
+      kubernetes.io/arch: amd64
     # Renamed in chart 4.x: velero 1.10 replaced the restic daemonset with the
     # node-agent. Same component, same job; `uploaderType` above is what decides
     # which uploader it runs, and it now says kopia.
