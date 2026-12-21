@@ -53,7 +53,7 @@ spec:
             nameOverride: appdaemon
             image:
               repository: acockburn/appdaemon
-              tag: 4.5.16
+              tag: 4.6.0
               pullPolicy: IfNotPresent
             env:
               TZ: Australia/Sydney
@@ -78,16 +78,16 @@ spec:
               - name: http
                 containerPort: 5050
                 protocol: TCP
-            # Replicating the old chart's defaults exactly: TCP checks against
-            # 5050, startup allowed 150s before it gives up.
+            # 4.6 health endpoints: /livez fails only when AppDaemon is wedged,
+            # /readyz also fails while the HASS plugin is disconnected.
             probes:
               liveness:
                 enabled: true
                 custom: true
                 spec:
-                  tcpSocket:
-                    port: 5050
-                  initialDelaySeconds: 0
+                  httpGet:
+                    path: /livez
+                    port: http
                   failureThreshold: 3
                   periodSeconds: 10
                   timeoutSeconds: 1
@@ -95,9 +95,9 @@ spec:
                 enabled: true
                 custom: true
                 spec:
-                  tcpSocket:
-                    port: 5050
-                  initialDelaySeconds: 0
+                  httpGet:
+                    path: /readyz
+                    port: http
                   failureThreshold: 3
                   periodSeconds: 10
                   timeoutSeconds: 1
@@ -105,9 +105,9 @@ spec:
                 enabled: true
                 custom: true
                 spec:
-                  tcpSocket:
-                    port: 5050
-                  initialDelaySeconds: 0
+                  httpGet:
+                    path: /livez
+                    port: http
                   failureThreshold: 30
                   periodSeconds: 5
                   timeoutSeconds: 1
