@@ -5,8 +5,9 @@ metadata:
   name: node-wdmycloud
   namespace: monitoring-system
 spec:
-  # WD My Cloud Gen1 (offsite backup target): node_exporter on :9100 and the
-  # restic rest-server's own metrics on :8000. Both run on the NAS itself, at
+  # WD My Cloud Gen1 (offsite backup target): node_exporter on :9100, the
+  # restic rest-server's own metrics on :8000, and Garage (velero's wdmycloud
+  # location) on its admin port :3903. Both run on the NAS itself, at
   # the offsite network (fixed lease); scrapes arrive over the VPN.
   scrapeInterval: 60s
   staticConfigs:
@@ -19,4 +20,9 @@ spec:
       - 192.168.18.143:8000
       labels:
         job: restic-wdmycloud
+        instance: wdmycloud
+    - targets:
+      - 192.168.18.143:3903
+      labels:
+        job: garage-wdmycloud
         instance: wdmycloud
