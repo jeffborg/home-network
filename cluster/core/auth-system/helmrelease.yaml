@@ -236,6 +236,13 @@ spec:
                   subject: group:admins
                 - policy: one_factor
                   subject: group:dashboards
+            photos:
+              default_policy: deny
+              rules:
+                - policy: two_factor
+                  subject: group:admins
+                - policy: one_factor
+                  subject: group:photos
           clients:
             - client_id: longhorn
               client_name: Longhorn
@@ -398,7 +405,7 @@ spec:
               public: false
               client_secret:
                 path: /secrets/authelia-oidc-immich/oidc.client.immich.hash
-              authorization_policy: two_factor
+              authorization_policy: photos
               # Immich sends the secret in the POST body.
               token_endpoint_auth_method: client_secret_post
               redirect_uris:
