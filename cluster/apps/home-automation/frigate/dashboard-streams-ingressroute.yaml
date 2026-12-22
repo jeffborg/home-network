@@ -22,5 +22,24 @@ spec:
       services:
         - name: frigate
           port: 5000
+    # HLS fallback for panels whose WebRTC won't connect. Only go2rtc serves it.
+    - kind: Rule
+      priority: 1000
+      match: >-
+        Host(`frigate.${BASE_DOMAIN}`) && Path(`/api/stream.m3u8`)
+        && QueryRegexp(`src`, `^(front|garage|garage_2)(_sub|_hd)?$`)
+        && (ClientIP(`192.168.10.0/24`) || ClientIP(`192.168.58.0/24`))
+      services:
+        - name: frigate
+          port: 1984
+    # Playlists and segments carry only the session id issued by the rule above.
+    - kind: Rule
+      priority: 1000
+      match: >-
+        Host(`frigate.${BASE_DOMAIN}`) && PathPrefix(`/api/hls/`)
+        && (ClientIP(`192.168.10.0/24`) || ClientIP(`192.168.58.0/24`))
+      services:
+        - name: frigate
+          port: 1984
   tls:
     secretName: frigate-tls
