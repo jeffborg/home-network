@@ -45,7 +45,7 @@ spec:
                     name: immich-pgsql
                     key: password
               REDIS_HOSTNAME: immich-valkey
-              IMMICH_MACHINE_LEARNING_URL: http://immich-machine-learning:3003
+              IMMICH_CONFIG_MACHINE_LEARNING_URLS: http://immich-machine-learning:3003
               IMMICH_WORKERS_INCLUDE: api
             ports:
               - name: http
@@ -119,7 +119,6 @@ spec:
               tag: v4.0.1-openvino
             env:
               TZ: Australia/Sydney
-              MACHINE_LEARNING_MODEL_REVISION: v2
             ports:
               - name: http
                 containerPort: 3003
