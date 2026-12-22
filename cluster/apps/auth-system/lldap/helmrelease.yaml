@@ -83,11 +83,12 @@ spec:
     configMaps:
       bootstrap:
         data:
-          # Groups referenced by Authelia's access_control.
+          # Groups referenced by Authelia's access_control and OIDC policies.
           groups.json: |
             {"name": "admins"}
             {"name": "webflex"}
             {"name": "media"}
+            {"name": "photos"}
             {"name": "downloads"}
             {"name": "utilities"}
             {"name": "dashboards"}
