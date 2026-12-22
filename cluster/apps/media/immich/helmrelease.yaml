@@ -32,7 +32,7 @@ spec:
           server:
             image: &serverimage
               repository: ghcr.io/immich-app/immich-server
-              tag: v3.4.3
+              tag: v4.0.1
             env: &serverenv
               TZ: Australia/Sydney
               # Direct, not the pooler: migrations take session advisory locks.
@@ -116,7 +116,7 @@ spec:
             image:
               repository: ghcr.io/immich-app/immich-machine-learning
               # OpenVINO build, for the Intel iGPU.
-              tag: v3.4.3-openvino
+              tag: v4.0.1-openvino
             env:
               TZ: Australia/Sydney
               MACHINE_LEARNING_MODEL_REVISION: v2
