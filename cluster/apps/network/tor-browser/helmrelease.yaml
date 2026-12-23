@@ -118,6 +118,9 @@ spec:
                   container-image: ghcr.io/jeffborg/tor-browser:16.0.4
                   port: 6901
                   max-instances: 1
+                  container-env:
+                    # Resolves only through the VPN gateway, so it proves the tunnel is up
+                    WAIT_FOR_HOST: kubernetes.default.svc.cluster.local
                   container-cpu-request: 250m
                   container-memory-request: 1Gi
                   container-memory-limit: 3Gi

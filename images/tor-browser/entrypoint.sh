@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# KasmVNC opens its websocket at the site root, but ShinyProxy serves each
-# session under its own path, so point the web client there.
+# Adapts KasmVNC's web client to being served by ShinyProxy.
 set -euo pipefail
 path=${SHINYPROXY_PUBLIC_PATH:-}
 path=${path#/}
@@ -8,7 +7,16 @@ path=${path%/}
 export KASM_VNC_PATH=/tmp/kasmvnc
 mkdir -p "$KASM_VNC_PATH"
 cp -r /usr/share/kasmvnc/www "$KASM_VNC_PATH/"
-old='initSetting("path","websockify")'
-grep -qF "$old" "$KASM_VNC_PATH"/www/assets/ui-*.js || { echo "KasmVNC client changed: websocket path not found" >&2; exit 1; }
-sed -i "s#$old#initSetting(\"path\",\"${path:+$path/}websockify\")#" "$KASM_VNC_PATH"/www/assets/ui-*.js
+
+# patch <old> <new>: literal replace, failing loudly if a Kasm update moves it
+patch() {
+  grep -qF "$1" "$KASM_VNC_PATH"/www/assets/ui-*.js || { echo "KasmVNC client changed, not found: $1" >&2; exit 1; }
+  sed -i "s#$1#$2#" "$KASM_VNC_PATH"/www/assets/ui-*.js
+}
+# It opens its websocket at the site root; each session lives under its own path
+patch 'initSetting("path","websockify")' "initSetting(\"path\",\"${path:+$path/}websockify\")"
+# In a frame it expects Kasm Workspaces to drive it, and turns off resizing,
+# the clipboard and the control bar
+patch 'try{return window.self!==window.top}' 'try{return false}'
+
 exec /dockerstartup/kasm_default_profile.sh /dockerstartup/vnc_startup.sh /dockerstartup/kasm_startup.sh "$@"
