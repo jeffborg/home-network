@@ -105,13 +105,23 @@ spec:
             openvpn:
               - path: /vpn/vpn.conf
                 subPath: vpn.conf
+      # External names resolve through the tunnel; .local still goes to CoreDNS.
+      dnsmasq:
+        type: configMap
+        name: vpn-gateway-dnsmasq
+        advancedMounts:
+          main:
+            main:
+              - path: /etc/dnsmasq.d/upstream.conf
+                subPath: upstream.conf
+                readOnly: true
     routed_namespaces:
       - vpn
     settings:
       # The v1.13.0 image defaults GATEWAY_ENABLE_DNSSEC=true in its baked
       # /default_config/settings.sh, which v1.5.0 did not. With it on, the
       # gateway's dnsmasq validates every answer against its upstream -- which
-      # here is CoreDNS, then pihole. Neither serves a usable root DNSKEY, so
+      # was then CoreDNS, then pihole. Neither serves a usable root DNSKEY, so
       # dnsmasq rejects everything:
       #
       #   dnssec-query[DNSKEY] . to 10.43.0.10

@@ -122,3 +122,17 @@ data:
 
     </tls-auth>
     key-direction 1
+---
+# Read by the gateway's dnsmasq next to its generated config. Not done with the
+# pod's dnsPolicy: openvpn needs CoreDNS to resolve its hostname `remote`
+# before the tunnel is up.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vpn-gateway-dnsmasq
+  namespace: network
+data:
+  upstream.conf: |
+    no-resolv
+    server=1.1.1.1
+    server=9.9.9.9
