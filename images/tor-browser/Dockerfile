@@ -1,5 +1,5 @@
 # Stable Tor Browser on Kasm's web desktop; Kasm's own tor-browser image ships alphas.
-FROM docker.io/kasmweb/core-ubuntu-noble:1.18.0
+FROM docker.io/kasmweb/core-ubuntu-noble:1.19.0
 
 # renovate: datasource=custom.tor-browser depName=tor-browser
 ARG TOR_BROWSER_VERSION=16.0.4
