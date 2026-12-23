@@ -6,6 +6,8 @@ metadata:
   namespace: media
 spec:
   interval: 10m
+  # Outlasts the startup probe below, so a long migration isn't a failed upgrade.
+  timeout: 35m
   chart:
     spec:
       # renovate: registryUrl=https://bjw-s-labs.github.io/helm-charts
@@ -65,7 +67,7 @@ spec:
           jellyfin:
             image:
               repository: jellyfin/jellyfin
-              tag: 10.11.11
+              tag: "12.4"
               pullPolicy: IfNotPresent
             env:
               TZ: "Australia/Sydney"
@@ -76,7 +78,7 @@ spec:
                 containerPort: 8096
                 protocol: TCP
             # Replicating the old chart's defaults exactly: TCP checks against
-            # 8096, startup allowed 150s before it gives up.
+            # 8096, except startup, which allows for migrations.
             probes:
               liveness:
                 enabled: true
@@ -105,7 +107,8 @@ spec:
                   tcpSocket:
                     port: 8096
                   initialDelaySeconds: 0
-                  failureThreshold: 30
+                  # 30 minutes: major versions migrate the database on first boot.
+                  failureThreshold: 360
                   timeoutSeconds: 1
                   periodSeconds: 5
             resources:
