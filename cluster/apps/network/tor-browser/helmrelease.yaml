@@ -108,7 +108,7 @@ spec:
                 internal-networking: true
                 image-pull-policy: Always
                 # The browser image is amd64-only
-                node-selector: node-class=faster
+                node-selector: kubernetes.io/arch=amd64
                 # The first start on a node pulls a ~1.5 GB image
                 pod-wait-time: 600000
               specs:
