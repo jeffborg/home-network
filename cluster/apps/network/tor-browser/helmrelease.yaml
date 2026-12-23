@@ -1,0 +1,205 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: tor-browser
+  namespace: network
+spec:
+  dependsOn:
+    - name: vpn-gateway
+  interval: 15m
+  chart:
+    spec:
+      # renovate: registryUrl=https://bjw-s-labs.github.io/helm-charts
+      chart: app-template
+      version: 5.4.0
+      sourceRef:
+        kind: HelmRepository
+        name: bjw-s
+        namespace: flux-system
+      interval: 15m
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    defaultPodOptions:
+      # ShinyProxy talks to the API to create the browser pods
+      automountServiceAccountToken: true
+      # JVM start-up is part of the wait on every wake
+      nodeSelector:
+        node-class: faster
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+    controllers:
+      tor-browser:
+        # Sablier owns the replica count; omitted so Helm never resets it.
+        replicas: null
+        # Sessions live in memory, so two instances must never overlap.
+        strategy: Recreate
+        annotations:
+          reloader.stakater.com/auto: "true"
+        labels:
+          sablierapp.dev/enable: "true"
+          sablierapp.dev/group: tor-browser
+        serviceAccount:
+          identifier: tor-browser
+        containers:
+          shinyproxy:
+            image:
+              repository: docker.io/openanalytics/shinyproxy
+              tag: 3.2.6
+            probes:
+              readiness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 8080
+                  periodSeconds: 2
+              liveness:
+                <<: *probe
+                spec:
+                  tcpSocket:
+                    port: 8080
+                  initialDelaySeconds: 60
+                  periodSeconds: 30
+            resources:
+              requests:
+                cpu: 50m
+                memory: 512Mi
+              limits:
+                memory: 1Gi
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: [ALL]
+    serviceAccount:
+      tor-browser: {}
+    service:
+      tor-browser:
+        controller: tor-browser
+        ports:
+          http:
+            port: 8080
+    configMaps:
+      config:
+        data:
+          application.yml: |
+            server:
+              forward-headers-strategy: native
+              secure-cookies: true
+            proxy:
+              title: Tor Browser
+              port: 8080
+              # No login: each browser cookie is its own anonymous user, and only
+              # that cookie can reach the pod it started.
+              authentication: none
+              landing-page: SingleApp
+              hide-navbar: true
+              # Pod is deleted this long after its tab closes; reopening sooner resumes it.
+              heartbeat-rate: 10000
+              heartbeat-timeout: 180000
+              max-total-instances: 3
+              container-backend: kubernetes
+              kubernetes:
+                namespace: vpn
+                internal-networking: true
+                image-pull-policy: Always
+                node-selector: node-class=faster
+                # The first start on a node pulls a ~1.5 GB image
+                pod-wait-time: 600000
+              specs:
+                - id: tor
+                  display-name: Tor Browser
+                  # renovate: datasource=custom.tor-browser depName=tor-browser
+                  container-image: ghcr.io/jeffborg/tor-browser:16.0.4
+                  port: 6901
+                  max-instances: 1
+                  container-cpu-request: 250m
+                  container-memory-request: 1Gi
+                  container-memory-limit: 3Gi
+                  labels:
+                    "[app.kubernetes.io/name]": tor-browser-session
+                  # The deadline catches a pod orphaned by ShinyProxy dying uncleanly.
+                  kubernetes-pod-patches: |
+                    - op: add
+                      path: /metadata/annotations
+                      value:
+                        setGateway: "true"
+                    - op: add
+                      path: /spec/automountServiceAccountToken
+                      value: false
+                    - op: add
+                      path: /spec/activeDeadlineSeconds
+                      value: 43200
+                    - op: add
+                      path: /spec/enableServiceLinks
+                      value: false
+                    - op: add
+                      path: /spec/containers/0/securityContext
+                      value:
+                        runAsNonRoot: true
+                        runAsUser: 1000
+                        allowPrivilegeEscalation: false
+                        capabilities:
+                          drop: [ALL]
+                    - op: add
+                      path: /spec/volumes
+                      value:
+                        - name: shm
+                          emptyDir:
+                            medium: Memory
+                            sizeLimit: 512Mi
+                    - op: add
+                      path: /spec/containers/0/volumeMounts
+                      value:
+                        - name: shm
+                          mountPath: /dev/shm
+    persistence:
+      config:
+        type: configMap
+        identifier: config
+        globalMounts:
+          - path: /opt/shinyproxy/application.yml
+            subPath: application.yml
+            readOnly: true
+    route:
+      internal:
+        hostnames:
+          - tor.${EXTERNAL_DOMAIN}
+        parentRefs:
+          - name: internal
+            namespace: network-system
+            sectionName: websecure
+        rules:
+          - matches:
+              - path:
+                  type: PathPrefix
+                  value: /
+            filters:
+              - type: ExtensionRef
+                extensionRef:
+                  group: traefik.io
+                  kind: Middleware
+                  name: tor-browser-sablier
+            backendRefs:
+              - identifier: tor-browser
+                port: 8080
+      internal-http-redirect:
+        hostnames:
+          - tor.${EXTERNAL_DOMAIN}
+        parentRefs:
+          - name: internal
+            namespace: network-system
+            sectionName: web
+        rules:
+          - filters:
+              - type: RequestRedirect
+                requestRedirect:
+                  scheme: https
+                  statusCode: 301

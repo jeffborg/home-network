@@ -1,0 +1,20 @@
+---
+# Wakes ShinyProxy on access and scales it to 0 when no session is open.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: tor-browser-sablier
+  namespace: network
+spec:
+  plugin:
+    sablier:
+      sablierUrl: http://sablier.network-system.svc.cluster.local:10000
+      group: tor-browser
+      # Keep above ShinyProxy's heartbeat-timeout: stopping it ends every session
+      sessionDuration: 10m
+      # An open desktop is one long-lived websocket, which only renews through these
+      keepAliveInterval: 1m
+      dynamic:
+        displayName: Tor Browser
+        theme: ghost
+        refreshFrequency: 3s

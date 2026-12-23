@@ -13,3 +13,4 @@ resources:
     - oauth2-proxy
     - crowdsec
     - akvorado
+    - tor-browser

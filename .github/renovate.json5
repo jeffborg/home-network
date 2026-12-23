@@ -23,7 +23,28 @@
       'cluster/base/',
     ],
   },
+  customDatasources: {
+    // Current stable Tor Browser, from the browser's own update endpoint
+    'tor-browser': {
+      defaultRegistryUrlTemplate: 'https://aus1.torproject.org/torbrowser/update_3/release/download-linux-x86_64.json',
+      transformTemplates: [
+        '{"releases": [{"version": version}]}',
+      ],
+    },
+  },
   customManagers: [
+    {
+      // Tor Browser: the image's build arg and the tag ShinyProxy launches share
+      // a depName, so one PR moves both.
+      customType: 'regex',
+      managerFilePatterns: [
+        '/^images/tor-browser/Dockerfile$/',
+        '/^cluster/apps/network/tor-browser/helmrelease\\.yaml$/',
+      ],
+      matchStrings: [
+        '# renovate: datasource=(?<datasource>custom\\.tor-browser) depName=(?<depName>\\S+)\n(?:ARG TOR_BROWSER_VERSION=| *container-image: \\S+:)(?<currentValue>\\S+)\n',
+      ],
+    },
     {
       // The CNPG Cluster's operand image. Renovate's kubernetes manager only
       // looks at `image:` keys, so `imageName:` in a Cluster CR is invisible to

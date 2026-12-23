@@ -207,6 +207,10 @@
         href: https://pricebuddy.${EXTERNAL_DOMAIN}
         description: Price tracking (Authelia)
         icon: mdi-tag-text
+    - Tor Browser:
+        href: https://tor.${EXTERNAL_DOMAIN}
+        description: Throwaway Tor session, via VPN
+        icon: mdi-incognito
 - Editors:
     - HA config:
         href: https://config.homeassistant.${BASE_DOMAIN}
