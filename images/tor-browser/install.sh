@@ -26,5 +26,9 @@ chown -R 1000:0 /opt/tor-browser
 # One maximised app: no panel, plain background
 conf=/home/kasm-default-profile/.config/xfce4/xfconf
 cp "$conf"/single-application-xfce-perchannel-xml/* "$conf"/xfce-perchannel-xml/
+# That profile has no title bar buttons. Add maximise and close, but not minimise:
+# without a panel a minimised window can't be brought back
+grep -q 'name="button_layout" type="string" value="|"' "$conf"/xfce-perchannel-xml/xfwm4.xml
+sed -i '/name="button_layout"/s/value="|"/value="|MC"/' "$conf"/xfce-perchannel-xml/xfwm4.xml
 apt-get remove -y xfce4-panel
 rm -rf "$work"
