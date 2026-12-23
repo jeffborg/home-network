@@ -1,0 +1,72 @@
+---
+# SponsorBlock for the YouTube app on TVs. No web UI; pair TVs with:
+#   kubectl -n media exec -it deploy/isponsorblocktv -- python3 main.pyc setup
+# then restart the deployment (not needed for the first TV).
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: isponsorblocktv
+  namespace: media
+spec:
+  interval: 10m
+  chart:
+    spec:
+      # renovate: registryUrl=https://bjw-s-labs.github.io/helm-charts
+      chart: app-template
+      version: 5.4.0
+      sourceRef:
+        kind: HelmRepository
+        name: bjw-s
+        namespace: flux-system
+      interval: 10m
+  values:
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+    controllers:
+      isponsorblocktv:
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: ghcr.io/dmunozv04/isponsorblocktv
+              tag: v2.11.0
+            # The app exits when no TV is paired; wait instead, so setup can be
+            # run in the pod.
+            command:
+              - /bin/sh
+              - -c
+              - |
+                until grep -qs screen_id data/config.json; do
+                  echo "No TV paired yet, waiting for setup"
+                  sleep 30
+                done
+                exec python3 -u main.pyc
+            env:
+              TZ: Australia/Sydney
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+            resources:
+              requests:
+                cpu: 10m
+                memory: 128Mi
+              limits:
+                memory: 256Mi
+    persistence:
+      data:
+        type: persistentVolumeClaim
+        storageClass: linstor-r3
+        accessMode: ReadWriteOnce
+        size: 100Mi
+        retain: true
+        globalMounts:
+          - path: /app/data
