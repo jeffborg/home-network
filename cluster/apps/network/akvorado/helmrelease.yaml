@@ -32,7 +32,7 @@ spec:
           app:
             image:
               repository: clickhouse/clickhouse-server
-              tag: 26.8.73.10
+              tag: 26.8.74.6
             env:
               CLICKHOUSE_INIT_TIMEOUT: "60"
               CLICKHOUSE_SKIP_USER_SETUP: "1"
