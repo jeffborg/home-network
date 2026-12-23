@@ -6,8 +6,11 @@ resources:
   - freenas-secret.sops.yaml
   - backup-location-freenas.yaml
   - backup-location-backblaze.yaml
+  - backup-location-wdmycloud.yaml
+  - wdmycloud-secret.sops.yaml
   - schedule-minio.yaml
   - schedule-backblaze.yaml
+  - schedule-wdmycloud.yaml
   - node-agent-arm64-restart.yaml
   - node-agent-config.yaml
   - resource-policy.yaml

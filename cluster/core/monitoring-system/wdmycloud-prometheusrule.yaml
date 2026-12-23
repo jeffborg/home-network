@@ -1,5 +1,5 @@
 ---
-# WD My Cloud Gen1, the offsite restic target. node_exporter (job=node-wdmycloud)
+# WD My Cloud Gen1, the offsite restic and velero (Garage) target. node_exporter (job=node-wdmycloud)
 # carries SMART via a textfile cron on the NAS, using smartctl_exporter's metric
 # names; the cron skips a sleeping drive, so readings can lag while it's in standby.
 apiVersion: monitoring.coreos.com/v1
@@ -31,6 +31,25 @@ spec:
           annotations:
             summary: "restic rest-server on the WD My Cloud is down"
             description: "The NAS is up but :8000 isn't answering, so offsite backups will fail. `ssh wdmycloud /etc/init.d/rest-server restart`."
+        - alert: WDMyCloudGarageDown
+          expr: up{job="garage-wdmycloud"} == 0 and on () up{job="node-wdmycloud"} == 1
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Garage S3 on the WD My Cloud is down"
+            description: "The NAS is up but :3903 isn't answering, so the velero wdmycloud location will go Unavailable. `ssh wdmycloud /etc/init.d/garage restart`."
+        - alert: WDMyCloudGarageBlockErrors
+          # Single node, replication_factor 1: a block that fails its hash check
+          # has no other copy to heal from. Velero's next backup re-uploads it
+          # only if kopia notices; treat it as a failing disk.
+          expr: block_resync_errored_blocks{job="garage-wdmycloud"} > 0
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Garage on the WD My Cloud has {{ $value }} corrupt or unreadable blocks"
+            description: "Check SMART on the NAS and `garage -c /etc/garage.toml block list-errors`."
         - alert: WDMyCloudRebooted
           expr: time() - node_boot_time_seconds{job="node-wdmycloud"} < 900
           labels:

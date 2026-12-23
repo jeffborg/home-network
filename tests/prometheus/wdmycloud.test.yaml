@@ -10,6 +10,10 @@ tests:
         values: '1x300'
       - series: 'up{job="restic-wdmycloud",instance="wdmycloud"}'
         values: '1x300'
+      - series: 'up{job="garage-wdmycloud",instance="wdmycloud"}'
+        values: '1x300'
+      - series: 'block_resync_errored_blocks{job="garage-wdmycloud",instance="wdmycloud"}'
+        values: '0x300'
       - series: 'node_boot_time_seconds{job="node-wdmycloud",instance="wdmycloud"}'
         values: '-86400x300'
       - series: 'node_time_seconds{job="node-wdmycloud",instance="wdmycloud"}'
@@ -37,6 +41,8 @@ tests:
     alert_rule_test:
       - {eval_time: 4h, alertname: WDMyCloudDown, exp_alerts: []}
       - {eval_time: 4h, alertname: WDMyCloudRestServerDown, exp_alerts: []}
+      - {eval_time: 4h, alertname: WDMyCloudGarageDown, exp_alerts: []}
+      - {eval_time: 4h, alertname: WDMyCloudGarageBlockErrors, exp_alerts: []}
       - {eval_time: 4h, alertname: WDMyCloudRebooted, exp_alerts: []}
       - {eval_time: 4h, alertname: WDMyCloudClockSkew, exp_alerts: []}
       - {eval_time: 4h, alertname: WDMyCloudDiskSpaceLow, exp_alerts: []}
@@ -62,12 +68,14 @@ tests:
               summary: "WD My Cloud (offsite) unreachable for 15m"
               description: "node_exporter on 192.168.18.143:9100 isn't answering. Either the VPN to the offsite network is down or the NAS is."
 
-  # NAS up but rest-server down; disk nearly full; clock 10 minutes out.
+  # NAS up but rest-server and Garage down; disk nearly full; clock 10 minutes out.
   - interval: 1m
     input_series:
       - series: 'up{job="node-wdmycloud",instance="wdmycloud"}'
         values: '1x200'
       - series: 'up{job="restic-wdmycloud",instance="wdmycloud"}'
+        values: '0x200'
+      - series: 'up{job="garage-wdmycloud",instance="wdmycloud"}'
         values: '0x200'
       - series: 'node_time_seconds{job="node-wdmycloud",instance="wdmycloud"}'
         values: '600+60x200'
@@ -83,6 +91,13 @@ tests:
             exp_annotations:
               summary: "restic rest-server on the WD My Cloud is down"
               description: "The NAS is up but :8000 isn't answering, so offsite backups will fail. `ssh wdmycloud /etc/init.d/rest-server restart`."
+      - eval_time: 3h
+        alertname: WDMyCloudGarageDown
+        exp_alerts:
+          - exp_labels: {severity: warning, job: garage-wdmycloud, instance: wdmycloud}
+            exp_annotations:
+              summary: "Garage S3 on the WD My Cloud is down"
+              description: "The NAS is up but :3903 isn't answering, so the velero wdmycloud location will go Unavailable. `ssh wdmycloud /etc/init.d/garage restart`."
       - eval_time: 3h
         alertname: WDMyCloudClockSkew
         exp_alerts:
@@ -114,6 +129,8 @@ tests:
         values: '0x60 8x60'
       - series: 'smartctl_device_temperature{job="node-wdmycloud",instance="wdmycloud",device="sda",temperature_type="current"}'
         values: '58x120'
+      - series: 'block_resync_errored_blocks{job="garage-wdmycloud",instance="wdmycloud"}'
+        values: '0x30 3x90'
     alert_rule_test:
       - eval_time: 2h
         alertname: WDMyCloudDiskSMARTFailed
@@ -136,6 +153,13 @@ tests:
             exp_annotations:
               summary: "WD My Cloud disk sda: Current_Pending_Sector grew by 8 in a day"
               description: "Growing bad-sector counts usually precede failure. Replace the drive."
+      - eval_time: 2h
+        alertname: WDMyCloudGarageBlockErrors
+        exp_alerts:
+          - exp_labels: {severity: warning, job: garage-wdmycloud, instance: wdmycloud}
+            exp_annotations:
+              summary: "Garage on the WD My Cloud has 3 corrupt or unreadable blocks"
+              description: "Check SMART on the NAS and `garage -c /etc/garage.toml block list-errors`."
       - eval_time: 2h
         alertname: WDMyCloudDiskTemperatureHigh
         exp_alerts:

@@ -1,0 +1,23 @@
+apiVersion: velero.io/v1
+kind: BackupStorageLocation
+metadata:
+  name: wdmycloud
+  namespace: velero
+spec:
+  config:
+    # Garage, single node, on the WD My Cloud at the offsite network (over the
+    # VPN). Plain HTTP: kopia encrypts before upload, and the NAS firewall only
+    # admits the home LAN and VPN subnets.
+    region: garage
+    s3ForcePathStyle: "true"
+    s3Url: http://192.168.18.143:3900
+    # MUST be present-but-empty, same as minio/backblaze: the plugin falls back
+    # to CRC32 trailing checksums only when the key is ABSENT.
+    checksumAlgorithm: ""
+  objectStorage:
+    bucket: velero
+  provider: aws
+  credential:
+    name: wdmycloud-credentials
+    key: cloud
+  default: false
