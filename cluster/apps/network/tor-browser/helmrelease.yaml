@@ -28,9 +28,6 @@ spec:
     defaultPodOptions:
       # ShinyProxy talks to the API to create the browser pods
       automountServiceAccountToken: true
-      # JVM start-up is part of the wait on every wake
-      nodeSelector:
-        node-class: faster
       securityContext:
         runAsNonRoot: true
         runAsUser: 1001
@@ -110,6 +107,7 @@ spec:
                 namespace: vpn
                 internal-networking: true
                 image-pull-policy: Always
+                # The browser image is amd64-only
                 node-selector: node-class=faster
                 # The first start on a node pulls a ~1.5 GB image
                 pod-wait-time: 600000
