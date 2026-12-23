@@ -18,5 +18,7 @@ patch 'initSetting("path","websockify")' "initSetting(\"path\",\"${path:+$path/}
 # In a frame it expects Kasm Workspaces to drive it, and turns off resizing,
 # the clipboard and the control bar
 patch 'try{return window.self!==window.top}' 'try{return false}'
+# Its on-screen keyboard button is off by default; a phone can't type without it
+patch 'initSetting("virtual_keyboard_visible",!1)' 'initSetting("virtual_keyboard_visible",matchMedia("(pointer: coarse)").matches)'
 
 exec /dockerstartup/kasm_default_profile.sh /dockerstartup/vnc_startup.sh /dockerstartup/kasm_startup.sh "$@"
