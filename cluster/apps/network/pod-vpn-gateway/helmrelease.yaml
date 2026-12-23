@@ -127,6 +127,9 @@ spec:
       VPN_INTERFACE: tun0
       VPN_BLOCK_OTHER_TRAFFIC: true
       VPN_TRAFFIC_PORT: 1194
+      # Pings per health check; clients rebuild their tunnel only if all are lost.
+      # At the default of 1, one lost reply cuts every connection in the pod.
+      CONNECTION_RETRY_COUNT: "3"
       VPN_LOCAL_CIDRS: "10.42.0.0/16 10.43.0.0/16 192.168.0.0/16"
     networkpolicies:
       main:
