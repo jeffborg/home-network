@@ -1,0 +1,63 @@
+---
+name: Hidden image updates
+
+# Renovate silently skips a newer image whose tag has a different shape from the
+# pinned one. This keeps one issue listing them, closed when there are none.
+
+on:
+  schedule:
+    - cron: "17 21 * * 0"  # Monday morning in Sydney
+  workflow_dispatch:
+  pull_request:
+    branches: ["master"]
+    paths:
+      - "scripts/check-hidden-updates.py"
+      - ".github/workflows/hidden-updates.yaml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.number || github.ref }}
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    name: Check for hidden updates
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Compare pinned images with their registries
+        id: check
+        run: |
+          status=0
+          python3 scripts/check-hidden-updates.py > report.md || status=$?
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          cat report.md
+          # 3 means updates were found; anything else non-zero is a crash.
+          if [ "$status" -ne 0 ] && [ "$status" -ne 3 ]; then exit "$status"; fi
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+
+      - name: Update the issue
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          STATUS: ${{ steps.check.outputs.status }}
+          TITLE: Image updates Renovate can't see
+        run: |
+          issue=$(gh issue list --state all --search "\"$TITLE\" in:title" --json number,title,state,author \
+            --jq "[.[] | select(.title == env.TITLE and .author.login == \"app/github-actions\")][0] // empty | \"\(.number) \(.state)\"")
+          read -r number state <<< "$issue" || true
+          if [ "$STATUS" = 3 ]; then
+            if [ -z "$number" ]; then
+              gh issue create --title "$TITLE" --body-file report.md
+            else
+              gh issue edit "$number" --body-file report.md
+              if [ "$state" = CLOSED ]; then gh issue reopen "$number"; fi
+            fi
+          elif [ "$state" = OPEN ]; then
+            gh issue close "$number" --comment "Nothing hidden any more."
+          fi
