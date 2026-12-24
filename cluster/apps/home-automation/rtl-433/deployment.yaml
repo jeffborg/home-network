@@ -18,7 +18,7 @@ spec:
         - imagePullPolicy: IfNotPresent
           name: rtl-433
           _active: true
-          image: hertzg/rtl_433:alpine-3.14-20.02
+          image: hertzg/rtl_433:20.02-alpine
           stdin: false
           stdinOnce: false
           # command:

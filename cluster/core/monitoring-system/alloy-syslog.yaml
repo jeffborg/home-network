@@ -46,7 +46,7 @@ spec:
       # Traps are rare; the file is not rotated and resets with the pod.
       extraContainers:
         - name: snmptrapd
-          image: zabbix/zabbix-snmptraps:alpine-7.4.16
+          image: zabbix/zabbix-snmptraps:7.4.16-alpine
           command:
             - snmptrapd
             - -f
