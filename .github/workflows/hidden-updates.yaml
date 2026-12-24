@@ -48,8 +48,8 @@ jobs:
           STATUS: ${{ steps.check.outputs.status }}
           TITLE: Image updates Renovate can't see
         run: |
-          issue=$(gh issue list --state all --author "app/github-actions" --limit 200 --json number,title,state \
-            --jq "[.[] | select(.title == env.TITLE)][0] // empty | \"\(.number) \(.state)\"")
+          issue=$(gh issue list --state all --search "\"$TITLE\" in:title" --json number,title,state,author \
+            --jq "[.[] | select(.title == env.TITLE and .author.login == \"app/github-actions\")][0] // empty | \"\(.number) \(.state)\"")
           read -r number state <<< "$issue" || true
           if [ "$STATUS" = 3 ]; then
             if [ -z "$number" ]; then
