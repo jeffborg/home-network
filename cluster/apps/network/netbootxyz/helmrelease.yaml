@@ -108,7 +108,8 @@ spec:
           app:
             image:
               repository: ghcr.io/linuxserver/code-server
-              tag: "4.135.0-ls362"
+              # Plain version: renovate only matches identical suffixes, so -lsNNN never updates.
+              tag: "4.151.0"
               pullPolicy: IfNotPresent
             env:
               TZ: "Australia/Sydney"
