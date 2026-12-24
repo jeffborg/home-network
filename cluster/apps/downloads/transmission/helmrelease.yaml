@@ -60,7 +60,8 @@ spec:
           transmission:
             image:
               repository: ghcr.io/linuxserver/transmission
-              tag: 4.0.6-r4-ls291
+              # Plain version: renovate only matches identical suffixes, so -rN-lsNNN never updates.
+              tag: 4.1.5
               pullPolicy: IfNotPresent
             env:
               TZ: "Australia/Sydney"
