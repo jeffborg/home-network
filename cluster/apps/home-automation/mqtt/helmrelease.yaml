@@ -56,7 +56,7 @@ spec:
             nameOverride: mqtt-mosquitto
             image:
               repository: eclipse-mosquitto
-              tag: "2.0.23"
+              tag: "2.1.4-alpine"
               pullPolicy: IfNotPresent
             env:
               TZ: Australia/Sydney
@@ -131,7 +131,6 @@ spec:
         enabled: true
         data:
           mosquitto.conf: |
-            per_listener_settings false
             listener 1883
             allow_anonymous true
             # Keep retained messages (HA discovery, teslamate state) across restarts.
