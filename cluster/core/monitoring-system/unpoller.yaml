@@ -30,7 +30,7 @@ spec:
           unpoller:
             image:
               repository: ghcr.io/unpoller/unpoller
-              tag: v5.13.6
+              tag: v5.14.0
             env:
               UP_UNIFI_DEFAULT_URL: https://192.168.100.1
               UP_UNIFI_DEFAULT_API_KEY:
