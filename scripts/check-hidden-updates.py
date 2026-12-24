@@ -26,8 +26,8 @@ MAX_MAJOR_JUMP = 3
 VERSION = re.compile(r"^v?(\d+(?:\.\d+)*)([^-]*)(?:-(.*))?$")
 UNSTABLE = re.compile(
     r"alpha|beta|rc|dev|nightly|pre|debug|unstable|test|snapshot|version-|\d[ab]\d", re.I)
-IMAGE = re.compile(r"^\s*(?:- )?image:\s*(?:&\S+\s+)?['\"]?([\w./-]+:[\w.-]+)")
-KEY = re.compile(r"^(\s*)(?:- )?(repository|tag):\s*(?:&\S+\s+)?['\"]?([\w./-]+)")
+IMAGE = re.compile(r"^\s*(?:- )?image:\s*(?:&\S+\s+)?['\"]?([\w./-]+:[\w.-]+(?:@sha256:\w+)?)")
+KEY = re.compile(r"^(\s*)(?:- )?(repository|tag):\s*(?:&\S+\s+)?['\"]?([\w./-]+(?:@sha256:\w+)?)")
 
 
 def parse(tag):
@@ -118,9 +118,11 @@ def newer_hidden(tag, tags, ignore=None):
 
 
 def check(image):
+    image, _, digest = image.partition("@")
     name, tag = image.rsplit(":", 1)
     if not parse(tag):
-        return "unversioned", None
+        # Renovate follows a moving tag by its digest.
+        return ("ok" if digest else "unversioned"), None
     try:
         hidden = newer_hidden(tag, list_tags(name), IGNORE.get(name))
     except Exception as error:  # one bad registry must not hide the others
@@ -144,7 +146,7 @@ def main():
         print("| Pinned | Newest | File |\n|---|---|---|")
         for image in by_status["hidden"]:
             files = "<br>".join(f"`{f}`" for f in sorted(images[image]))
-            print(f"| `{image}` | `{results[image][1]}` | {files} |")
+            print(f"| `{image.partition('@')[0]}` | `{results[image][1]}` | {files} |")
         print("\nChange the tag by hand, to a plain version where there is one. "
               "For a false alarm, add the tag to `IGNORE` in `scripts/check-hidden-updates.py`.")
     else:
