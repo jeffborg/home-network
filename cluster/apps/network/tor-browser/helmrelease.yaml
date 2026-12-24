@@ -117,6 +117,9 @@ spec:
                   # renovate: datasource=custom.tor-browser depName=tor-browser
                   container-image: ghcr.io/jeffborg/tor-browser:16.0.4
                   port: 6901
+                  additional-port-mappings:
+                    - name: audio
+                      port: 4901
                   max-instances: 1
                   container-env:
                     # Resolves only through the VPN gateway, so it proves the tunnel is up

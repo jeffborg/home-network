@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Run by Kasm once the desktop is up. Reopens the browser if it is closed.
 /usr/bin/desktop_ready
+# The pod has no sound card, so apps play into a dummy one that audio.py records
+pulseaudio --daemonize --exit-idle-time=-1 -n -L module-native-protocol-unix \
+  -L "module-null-sink sink_name=desktop rate=48000 channels=2"
+/dockerstartup/audio.py &
 # Kasm's maximize_window.sh never stops, which undoes the user's restore. Stop after
 # 10 tries: one alone can land before the new window is ready and be lost.
 maximize() {

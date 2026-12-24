@@ -22,6 +22,8 @@ spec:
       ports:
         - port: 6901
           protocol: TCP
+        - port: 4901 # sound
+          protocol: TCP
     # The tunnel to the gateway is VXLAN, so it needs both directions.
     - from: &gateway
         - namespaceSelector:
