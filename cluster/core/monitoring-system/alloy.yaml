@@ -103,6 +103,22 @@ spec:
           loki.process "pod_logs" {
             // k3s runs containerd, so the on-disk format is CRI.
             stage.cri {}
+
+            // evcc exports no charger state, so count the log line instead
+            // (alert: home-automation/evcc).
+            stage.match {
+              selector = "{namespace=\"home-automation\", container=\"app\"} |= \"charger out of sync: expected enabled, got disabled\""
+
+              stage.metrics {
+                metric.counter {
+                  name              = "evcc_charger_enable_ignored_total"
+                  description       = "Times evcc enabled the charger and found it disabled again"
+                  match_all         = true
+                  action            = "inc"
+                  max_idle_duration = "24h"
+                }
+              }
+            }
             forward_to = [loki.write.default.receiver]
           }
 

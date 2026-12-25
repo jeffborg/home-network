@@ -1,0 +1,20 @@
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: evcc
+  namespace: home-automation
+spec:
+  groups:
+    - name: evcc
+      rules:
+        # Counter comes from the log line, in monitoring-system/alloy.yaml. A
+        # stuck charger logs it every ~75s; a one-off self-corrects, hence > 1.5.
+        # 15m rides out evcc briefly not wanting to charge.
+        - alert: EvccChargerIgnoringStart
+          expr: sum(increase(loki_process_custom_evcc_charger_enable_ignored_total[15m])) > 1.5
+          labels:
+            severity: warning
+          annotations:
+            summary: evcc is asking the car to charge but the charger keeps switching itself off
+            description: The OCPP charger accepts the start and then reports itself disabled. Turn the charger off and on again; this clears within 15 minutes of it working.

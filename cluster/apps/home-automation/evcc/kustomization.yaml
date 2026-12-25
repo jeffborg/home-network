@@ -6,3 +6,4 @@ resources:
     - sablier-middleware.yaml
     - evcc-optimizer-helmrelease.yaml
     - secret.sops.yaml
+    - prometheusrule.yaml
