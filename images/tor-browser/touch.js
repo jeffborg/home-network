@@ -53,3 +53,14 @@ document.addEventListener('touchstart', () => {
   cancelAnimationFrame(coasting);
   coasting = false;
 }, { capture: true, passive: true });
+
+// KasmVNC opens the keyboard as the finger lifts, and phones may refuse to show it
+// then. A click is always allowed. The hidden button is Kasm's own keyboard toggle.
+let pressed;
+document.addEventListener('pointerdown', () => { pressed = performance.now(); }, { capture: true, passive: true });
+document.addEventListener('click', ({ target }) => {
+  // Holding it for 350 ms opens the extra keys instead
+  if (target.id === 'noVNC_keyboard_control_handle' && performance.now() - pressed < 350) {
+    document.getElementById('noVNC_keyboard_button').click();
+  }
+});
