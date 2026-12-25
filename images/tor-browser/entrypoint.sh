@@ -20,6 +20,8 @@ patch 'initSetting("path","websockify")' "initSetting(\"path\",\"${path:+$path/}
 patch 'try{return window.self!==window.top}' 'try{return false}'
 # Its on-screen keyboard button is off by default; a phone can't type without it
 patch 'initSetting("virtual_keyboard_visible",!1)' 'initSetting("virtual_keyboard_visible",matchMedia("(pointer: coarse)").matches)'
+# touch.js handles presses of it
+patch 'n.dt<150&&o.toggleVirtualKeyboard()' 'void 0'
 
 sed -i 's#</head>#<script src="audio.js"></script><script src="touch.js"></script></head>#' "$KASM_VNC_PATH/www/index.html"
 grep -q audio.js "$KASM_VNC_PATH/www/index.html"
