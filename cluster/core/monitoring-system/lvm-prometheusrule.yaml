@@ -24,23 +24,24 @@ spec:
             summary: "LVM {{ $labels.name }} on {{ $labels.node }} is down to {{ $value | humanizePercentage }} free"
             description: "Little unallocated space left in {{ $labels.name }} on {{ $labels.node }}; new local-lvm volumes, resizes and snapshots there will fail."
         # Classic (thick) snapshots copy-on-write into a fixed reservation and
-        # become invalid when it hits 100%.
+        # become invalid when it hits 100%. Thin LVs report their own allocation
+        # as snap_percent, which is harmless; the thin pool has its own alerts.
         - alert: LvmSnapshotFillingUp
-          expr: lvm_lv_snap_percent > 80
+          expr: lvm_lv_snap_percent{segtype!~"thin.*"} > 80
           for: 5m
           labels:
             severity: warning
           annotations:
             summary: "LVM snapshot {{ $labels.vg }}/{{ $labels.name }} on {{ $labels.node }} is {{ $value }}% full"
-            description: "Extend it or remove it before it reaches 100% and is invalidated."
+            description: "The space reserved for changes made since this snapshot was taken is nearly used up. At 100% the snapshot is invalidated; the original volume is unaffected. On {{ $labels.node }}, see its origin with `lvs {{ $labels.vg }}`, then `lvextend -L +1G {{ $labels.vg }}/{{ $labels.name }}` to keep it or `lvremove` it if finished with."
         - alert: LvmSnapshotAlmostFull
-          expr: lvm_lv_snap_percent > 95
+          expr: lvm_lv_snap_percent{segtype!~"thin.*"} > 95
           for: 1m
           labels:
             severity: critical
           annotations:
             summary: "LVM snapshot {{ $labels.vg }}/{{ $labels.name }} on {{ $labels.node }} is {{ $value }}% full"
-            description: "At 100% the snapshot is invalidated and its contents lost."
+            description: "At 100% the snapshot is invalidated and its contents lost; the original volume is unaffected. On {{ $labels.node }}, `lvextend -L +1G {{ $labels.vg }}/{{ $labels.name }}` now to keep it, or `lvremove` it if finished with."
         # 1 partial, 2 refresh needed, 3 mismatches exist (lvm-localpv's encoding).
         - alert: LvmLogicalVolumeUnhealthy
           expr: lvm_lv_health_status != 0
