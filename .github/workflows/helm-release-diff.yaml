@@ -7,6 +7,7 @@ on:
     paths:
       - "cluster/**"
       - "scripts/check-flux-substitution.sh"
+      - "scripts/check-renovate-charts.sh"
       - "scripts/test-prometheus-rules.sh"
       - "tests/prometheus/**"
       - ".github/workflows/helm-release-diff.yaml"
@@ -31,6 +32,15 @@ jobs:
 
       - name: Check for unknown ${VAR}s
         run: scripts/check-flux-substitution.sh
+
+  renovate-charts:
+    name: Renovate chart check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check every chart has a renovate comment
+        run: scripts/check-renovate-charts.sh
 
   prometheus-rules:
     name: Prometheus rule tests
