@@ -10,6 +10,7 @@ spec:
   interval: 1h
   chart:
     spec:
+      # renovate: registryUrl=https://mariadb-operator.github.io/mariadb-operator
       chart: mariadb-operator
       version: 26.10.2
       sourceRef:
