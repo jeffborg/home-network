@@ -12,7 +12,7 @@ spec:
     spec:
       # renovate: datasource=docker depName=quay.io/enix/charts/x509-certificate-exporter
       chart: x509-certificate-exporter
-      version: 4.2.6
+      version: 4.2.7
       sourceRef:
         kind: HelmRepository
         name: enix
