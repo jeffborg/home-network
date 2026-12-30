@@ -1,0 +1,76 @@
+# Runs drbd-clear-stale-oos.sh. pods/exec reaches the privileged satellites,
+# which is root on every node: drbdsetup only works from there.
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: drbd-clear-stale-oos
+  namespace: piraeus-datastore
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: drbd-clear-stale-oos
+  namespace: piraeus-datastore
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list]
+  - apiGroups: [""]
+    resources: [pods/exec]
+    verbs: [get, create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: drbd-clear-stale-oos
+  namespace: piraeus-datastore
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: drbd-clear-stale-oos
+subjects:
+  - kind: ServiceAccount
+    name: drbd-clear-stale-oos
+    namespace: piraeus-datastore
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: drbd-clear-stale-oos
+  namespace: piraeus-datastore
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      ttlSecondsAfterFinished: 86400
+      template:
+        spec:
+          serviceAccountName: drbd-clear-stale-oos
+          restartPolicy: Never
+          containers:
+            - name: repair
+              image: alpine/kubectl:1.38.0
+              command: [/bin/sh, /scripts/drbd-clear-stale-oos.sh]
+              env:
+                - name: SETTLE_SECONDS
+                  value: "60"
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: [ALL]
+              volumeMounts:
+                - name: script
+                  mountPath: /scripts
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+          volumes:
+            - name: script
+              configMap:
+                name: drbd-clear-stale-oos
