@@ -13,3 +13,9 @@ resources:
   - volumesnapshotclass.yaml
   - monitoring.yaml
   - gui.yaml
+  - drbd-clear-stale-oos.yaml
+configMapGenerator:
+  - name: drbd-clear-stale-oos
+    namespace: piraeus-datastore
+    files:
+      - drbd-clear-stale-oos.sh

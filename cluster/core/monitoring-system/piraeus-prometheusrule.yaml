@@ -29,6 +29,17 @@ spec:
             summary: '{{ $value }} DRBD device(s)/connection(s) out of sync, disconnected or without quorum'
             description: 'Blocks kured reboots until DRBD has resynced. The upstream drbd* alerts are the ones that notify.'
 
+        # The gate above never notifies. The drbd-clear-stale-oos CronJob repairs
+        # the known DRBD bug well within 30m, so this is one it refused.
+        - alert: DrbdOutOfSyncStuck
+          expr: max by (name, node, conn_name) (drbd_peerdevice_outofsync_bytes) > 0
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: '{{ $labels.name }} has been out of sync between {{ $labels.node }} and {{ $labels.conn_name }} for 30m'
+            description: '{{ $value | humanize1024 }}B marked. Blocks kured. See the drbd-clear-stale-oos job logs in piraeus-datastore for why it was not repaired; the replicas may really differ.'
+
         # Without this a dead exporter reads as healthy DRBD. Fewer healthy
         # satellite targets than nodes (every node runs one), or no controller.
         - alert: PiraeusExportersNotHealthy

@@ -195,3 +195,20 @@ tests:
             exp_annotations:
               summary: 'No thin-pool metadata metrics from node4'
               description: 'LvmThinPoolMetadata* cannot fire for this LINSTOR node. Check the lvm-localpv node pod there in openebs-system.'
+
+  # A marker nothing clears notifies; a resync that finishes does not.
+  - interval: 1m
+    input_series:
+      - series: 'drbd_peerdevice_outofsync_bytes{name="pvc-a",conn_name="node3",peer_node_id="2",volume="0",node="node1"}'
+        values: '94208x40'
+      - series: 'drbd_peerdevice_outofsync_bytes{name="pvc-b",conn_name="node3",peer_node_id="2",volume="0",node="node1"}'
+        values: '94208x10 0x30'
+    alert_rule_test:
+      - {eval_time: 20m, alertname: DrbdOutOfSyncStuck, exp_alerts: []}
+      - eval_time: 35m
+        alertname: DrbdOutOfSyncStuck
+        exp_alerts:
+          - exp_labels: {severity: warning, name: pvc-a, node: node1, conn_name: node3}
+            exp_annotations:
+              summary: 'pvc-a has been out of sync between node1 and node3 for 30m'
+              description: '92kiB marked. Blocks kured. See the drbd-clear-stale-oos job logs in piraeus-datastore for why it was not repaired; the replicas may really differ.'
