@@ -131,6 +131,19 @@
       ],
     },
     {
+      // Netdisco's image tag. The chart appends -web / -backend to it, so the
+      // bare version is never published: follow the -web tags, minus the suffix.
+      customType: 'regex',
+      managerFilePatterns: [
+        '/^cluster/apps/web-util/netdisco/helmrelease\\.yaml$/',
+      ],
+      matchStrings: [
+        'datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\n *tag: "(?<currentValue>[^"]+)"\n',
+      ],
+      extractVersionTemplate: '^(?<version>\\d+\\.\\d+)-web$',
+      versioningTemplate: 'regex:^(?<major>\\d+)\\.(?<minor>\\d+)$',
+    },
+    {
       // flux-operator pins Flux itself in FluxInstance spec.distribution.version.
       // No manager sees it: renovate's flux manager reads HelmRelease,
       // GitRepository and OCIRepository, not the operator's own CRD -- so since

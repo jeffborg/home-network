@@ -27,7 +27,9 @@ spec:
       retries: 3
   values:
     image:
-      # The chart appends -web / -backend; its default is `latest`.
+      # The chart appends -web / -backend; its default is `latest`. Keep the
+      # quotes, or YAML reads it as the number 2.122.
+      # renovate: datasource=docker depName=netdisco/netdisco
       tag: "2.122000"
     db:
       host: postgres-rw.database-system.svc.cluster.local
