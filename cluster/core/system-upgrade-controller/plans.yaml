@@ -1,13 +1,9 @@
 ---
 # k3s rollout Plans, owned by Flux (#2837). Pinned, not channel-tracked.
 #
-# Renovate DOES manage the two `version:` fields below, but only within the minor
-# the cluster is already on -- `.github/renovate.json5` caps it with
-# an `allowedVersions` regex pinned to that minor -- because a minor is a
-# staircase step gated on Longhorn, Flux and cert-manager (#2833). Patch bumps
-# are routine and arrive as a PR; taking the next minor means lifting that cap
-# by hand, which is the point. (This comment used to quote the regex literally
-# and had already drifted two minors behind it, so it no longer does.)
+# Renovate manages the two `version:` fields below. Patch bumps arrive as a PR; a
+# new minor only waits on the dependency dashboard until it is ticked, because it
+# is a staircase step gated on Longhorn, Flux and cert-manager (#2833).
 # Nothing is automerged either way: every k3s change reboots all six nodes.
 #
 # What actually re-triggers a roll is the plan's HASH, not its name. SUC stores a
