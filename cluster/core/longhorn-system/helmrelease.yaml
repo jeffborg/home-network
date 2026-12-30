@@ -10,37 +10,21 @@ spec:
       # renovate: registryUrl=https://charts.longhorn.io
       chart: longhorn
       # Quoted, which the regex manager in renovate.json5 does not match -- so
-      # Longhorn is deliberately untracked. Longhorn refuses to skip minors, so
-      # renovate would only ever offer versions we cannot install. Unquote once
-      # the staircase (#2833) reaches current.
+      # Longhorn is deliberately untracked: it refuses to skip minors, so while we
+      # were behind, renovate only offered versions we could not install. 1.13.1 is
+      # current, so this can be unquoted now (and dropped from the skip list in
+      # scripts/check-renovate-charts.sh).
       #
-      # 1.12.2 SPECIFICALLY -- not 1.12.0 or 1.12.1, and never 1.11.3.
+      # 1.13.x needs k8s >= 1.34 (csi-provisioner v6). 1.13.1 rather than 1.13.0:
+      # it fixes two V1 data-loss bugs around replica rebuilds (longhorn#14447,
+      # longhorn#14096).
       #
-      # longhorn/longhorn#14120: from 1.11.3 the in-process webhook TLS
-      # bootstrap only parses a PKCS#8 RSA key, but the longhorn-webhook-ca
-      # secret written by 1.11.2 and earlier (rancher dynamiclistener, which is
-      # what k3s uses) holds an ECDSA P-256 key in SEC1 form. The first start on
-      # an affected version fails to parse it, regenerates the CA and leaf, and
-      # then writes resources through failurePolicy: Fail webhooks whose
-      # caBundle still trusts the old CA. Every longhorn-manager exits, so none
-      # serves the webhook and none can finish the upgrade step: a deadlock.
-      # A Helm rollback does NOT recover it -- the webhook configurations have
-      # to be deleted by hand.
-      #
-      # Our secret is an EC key, which is the exact pre-check in that issue:
+      # The webhook-CA deadlock (longhorn/longhorn#14120) no longer applies: it
+      # needs an ECDSA key in longhorn-webhook-ca, and 1.12.2 converted ours to
+      # RSA. `BEGIN EC PRIVATE KEY` here would mean exposed again:
       #   kubectl -n longhorn-system get secret longhorn-webhook-ca \
       #     -o jsonpath='{.data.tls\.key}' | base64 -d | head -1
-      #   -----BEGIN EC PRIVATE KEY-----
-      #
-      # The fix is backported to 1.11.4 (#14191) and 1.12.2 (#14192) only. The
-      # parent issue is still open against v1.14.0, and there is no 1.13.x
-      # backport, so RE-CHECK the key type and that issue before any 1.13 hop.
-      #
-      # The provisioner constraint that originally pinned 1.11.2 is now moot --
-      # k8s is 1.34, past the >= 1.34 that 1.11.3's csi-provisioner v6.3.0
-      # wanted -- but 1.11.3 stays skipped because of the CA bug above, and
-      # because 1.12.x is a single minor hop from 1.11.x either way.
-      version: '1.12.2'
+      version: '1.13.1'
       sourceRef:
         kind: HelmRepository
         name: longhorn
