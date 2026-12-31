@@ -20,7 +20,7 @@ spec:
             severity: warning
           annotations:
             summary: '{{ $labels.node }} needs a reboot to finish installing updates'
-            description: 'kured reboots it in the weekday 08:00-15:00 window once all alerts are clear; while kured is notify-only, reboot it by hand.'
+            description: 'kured reboots it in the weekday 08:00-15:00 window once no blocking alert is firing.'
         - alert: KuredMetricsMissing
           expr: absent(kured_reboot_required)
           for: 30m

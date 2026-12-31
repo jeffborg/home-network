@@ -518,6 +518,62 @@ spec:
       extraArgs:
         - --collector.thermal_zone
         - --collector.hwmon
+        - --collector.textfile.directory=/run/textfile
+      # apt state per node for unattended-upgrades-prometheusrule.yaml. Reads the
+      # host through the read-only root mount; nothing is installed on the nodes.
+      sidecarVolumeMount:
+        - name: textfile
+          mountPath: /run/textfile
+          readOnly: false
+      sidecars:
+        - name: apt-metrics
+          image: debian:12.15-slim
+          command: [/bin/sh, -c]
+          args:
+            - |
+              # Unset stamps and failed simulations are left out of the file, so
+              # they surface as UnattendedUpgradesMetricsMissing.
+              trap 'exit 0' TERM
+              export TMPDIR=/run/textfile # the only writable path; apt needs one
+              state=/host/root/var/lib/apt
+              out=/run/textfile/apt.prom
+              gauge() { echo "# HELP $1 $2"; echo "# TYPE $1 gauge"; }
+              stamp() {
+                [ -e "$state/periodic/$3" ] || return 0
+                gauge "$1" "$2"
+                echo "$1 $(stat -c %Y "$state/periodic/$3")"
+              }
+              while true; do
+                {
+                  stamp apt_update_last_success_timestamp_seconds "Last successful daily apt-get update." update-stamp
+                  stamp apt_unattended_upgrade_last_success_timestamp_seconds "Last unattended-upgrade run that exited 0." upgrade-stamp
+                  if sim=$(apt-get -s -qq \
+                      -o Dir::State="$state" \
+                      -o Dir::State::status=/host/root/var/lib/dpkg/status \
+                      -o Dir::Etc=/host/root/etc/apt \
+                      -o Dir::Cache::pkgcache= -o Dir::Cache::srcpkgcache= \
+                      dist-upgrade); then
+                    all=$(echo "$sim" | grep -c '^Inst ')
+                    sec=$(echo "$sim" | grep '^Inst ' | grep -c 'Debian-Security:')
+                    gauge apt_upgrades_pending "Packages apt would upgrade or newly install."
+                    echo "apt_upgrades_pending{security=\"true\"} $sec"
+                    echo "apt_upgrades_pending{security=\"false\"} $((all - sec))"
+                  fi
+                } > "$out.tmp"
+                mv "$out.tmp" "$out"
+                sleep 900 & wait
+              done
+          volumeMounts:
+            - name: root
+              mountPath: /host/root
+              readOnly: true
+              mountPropagation: HostToContainer
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 256Mi
     # Flux 2.5 stopped exporting gotk_reconcile_condition and gotk_suspend_status
     # from the controllers -- helm-controller v1.2.0 serves only
     # gotk_reconcile_duration_seconds_*. That silently blanked every Flux alert
