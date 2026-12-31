@@ -4,6 +4,7 @@
     'config:recommended',
     ':dependencyDashboard',
   ],
+  prHourlyLimit: 0, // unlimited; the default of 2 left updates stuck as Rate-Limited
   prConcurrentLimit: 40,
   rebaseWhen: 'conflicted',
   timezone: 'Australia/Sydney',
