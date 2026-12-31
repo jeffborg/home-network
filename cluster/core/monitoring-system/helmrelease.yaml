@@ -527,7 +527,7 @@ spec:
           readOnly: false
       sidecars:
         - name: apt-metrics
-          image: debian:12.15-slim
+          image: debian:13.8-slim
           command: [/bin/sh, -c]
           args:
             - |
