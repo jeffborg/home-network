@@ -4,7 +4,9 @@
     'config:recommended',
     ':dependencyDashboard',
   ],
-  prConcurrentLimit: 40,
+  // 0 = unlimited; the default hourly limit of 2 left updates stuck as Rate-Limited
+  prHourlyLimit: 0,
+  prConcurrentLimit: 0,
   rebaseWhen: 'conflicted',
   timezone: 'Australia/Sydney',
   kubernetes: {
