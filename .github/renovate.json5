@@ -440,8 +440,8 @@
     {
       // node-exporter's apt-metrics sidecar reads the nodes' own apt state, so
       // its apt must match their Debian release. Raise this when the nodes move
-      // to the next one.
-      matchDatasources: ['docker'],
+      // to the next one. Other uses of the image are not capped.
+      matchFileNames: ['cluster/core/monitoring-system/helmrelease.yaml'],
       matchPackageNames: ['debian'],
       allowedVersions: '/^12\\./',
     },
