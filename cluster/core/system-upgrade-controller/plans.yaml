@@ -1,9 +1,9 @@
 ---
 # k3s rollout Plans, owned by Flux (#2837). Pinned, not channel-tracked.
 #
-# Renovate manages the two `version:` fields below. Patch bumps arrive as a PR; a
-# new minor only waits on the dependency dashboard until it is ticked, because it
-# is a staircase step gated on Longhorn, Flux and cert-manager (#2833).
+# Renovate manages the two `version:` fields below. Patches and
+# minors each arrive as their own PR. A minor is a staircase step gated on
+# Longhorn, Flux and cert-manager (#2833), so do the checks in #2939 first.
 # Nothing is automerged either way: every k3s change reboots all six nodes.
 #
 # What actually re-triggers a roll is the plan's HASH, not its name. SUC stores a

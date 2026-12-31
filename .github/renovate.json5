@@ -351,65 +351,59 @@
     },
   ],
   packageRules: [
-    // HELD UPGRADES. These wait on the dependency dashboard under "Pending
-    // Approval" and get a PR only once ticked; patches still open on their own.
-    // Not allowedVersions: that hides the newer version completely.
-    {
-      // Without this a patch and a newer minor become one update, and holding
-      // the minor would hide the patch.
-      matchDepNames: [
-        'clickhouse/clickhouse-server',
-        'k3s',
-        'velero/velero',
-        'velero/velero-plugin-for-aws',
-      ],
-      separateMinorPatch: true,
-    },
-    {
-      // One hop at a time, so list each step rather than only the newest.
-      matchDepNames: [
-        'k3s',
-        'velero',
-        'velero/velero',
-        'velero/velero-plugin-for-aws',
-      ],
-      separateMultipleMajor: true,
-      separateMultipleMinor: true,
-    },
-    {
-      // clickhouse: take only LTS (x.3 and x.8), matching what Akvorado tests
-      // against; an upgrade can't be rolled back once data is written.
-      // k3s: minors are gated on Longhorn, Flux and cert-manager (#2833); do the
-      // checks in #2939 first. Every bump, patches too, reboots all nodes.
-      // velero server and plugin: move with the chart, never alone.
-      matchDepNames: [
-        'clickhouse/clickhouse-server',
-        'k3s',
-        'velero/velero',
-        'velero/velero-plugin-for-aws',
-      ],
-      matchUpdateTypes: [
-        'major',
-        'minor',
-      ],
-      dependencyDashboardApproval: true,
-    },
+    // New majors of these wait on the dependency dashboard under "Pending
+    // Approval" and get a PR only once ticked. Minors and patches open PRs on
+    // their own. Not allowedVersions: that hides the newer version completely.
     {
       // mariadb: stay on the 12.3 LTS line; 13.x are short-support rolling
       // releases and a major can't be rolled back.
       // postgresql: a major is an offline pg_upgrade in CNPG.
+      // clickhouse: an upgrade can't be rolled back once data is written.
       // velero chart: one velero minor per hop, taken together with the server
       // image and plugin. 11.x <-> velero 1.17, 12.x <-> 1.18; a velero minor
       // can span several chart majors.
       matchDepNames: [
+        'clickhouse/clickhouse-server',
         'ghcr.io/cloudnative-pg/postgresql',
+        'k3s',
         'mariadb',
         'velero',
+        'velero/velero',
+        'velero/velero-plugin-for-aws',
       ],
       matchUpdateTypes: [
         'major',
       ],
       dependencyDashboardApproval: true,
+    },
+    {
+      // ClickHouse LTS releases only (x.3 and x.8), matching what Akvorado
+      // tests against.
+      matchPackageNames: ['clickhouse/clickhouse-server'],
+      allowedVersions: '/^\\d+\\.[38]\\./',
+    },
+    {
+      // One hop at a time: a PR per minor, and patches of the current minor
+      // keep their own PR.
+      matchDepNames: [
+        'k3s',
+        'velero',
+        'velero/velero',
+        'velero/velero-plugin-for-aws',
+      ],
+      separateMinorPatch: true,
+      separateMultipleMajor: true,
+      separateMultipleMinor: true,
+    },
+    {
+      matchDepNames: ['k3s'],
+      matchUpdateTypes: ['minor'],
+      prBodyNotes: ['Before merging: do the Longhorn, Flux and cert-manager checks in #2939, one minor at a time. Merging reboots all nodes.'],
+    },
+    {
+      matchDepNames: ['velero/velero', 'velero/velero-plugin-for-aws'],
+      matchUpdateTypes: ['minor'],
+      prBodyNotes: ['Merge together with the matching Velero chart, server and plugin versions, never alone.'],
     },
     {
       // rke2 rebuilds this chart several times a week; each bump restarts multus
