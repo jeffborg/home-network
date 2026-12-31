@@ -1,0 +1,59 @@
+---
+# unattended-upgrades on the nodes. The metrics come from the apt-metrics
+# sidecar on node-exporter (helmrelease.yaml); a pending reboot is
+# KuredRebootRequired. None of these hold back a kured reboot (alertFilterRegexp).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: unattended-upgrades
+  namespace: monitoring-system
+  labels:
+    prometheus: k8s
+    role: alert-rules
+spec:
+  groups:
+    - name: unattended-upgrades
+      rules:
+        # The stamp only moves when unattended-upgrade exits 0, so this covers
+        # both failing runs and a timer that never fires.
+        - alert: UnattendedUpgradesStale
+          expr: time() - apt_unattended_upgrade_last_success_timestamp_seconds > 3 * 86400
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: 'unattended-upgrades last succeeded on {{ $labels.instance }} {{ $value | humanizeDuration }} ago'
+            description: 'It runs daily around 06:00. Check /var/log/unattended-upgrades and `systemctl status apt-daily-upgrade.timer apt-daily-upgrade.service` on the node.'
+        - alert: UnattendedUpgradesPackageListsStale
+          expr: time() - apt_update_last_success_timestamp_seconds > 3 * 86400
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: 'apt package lists on {{ $labels.instance }} are {{ $value | humanizeDuration }} old'
+            description: 'New updates are invisible to the node until apt-get update works. Check `systemctl status apt-daily.timer apt-daily.service` and the apt sources.'
+        - alert: UnattendedUpgradesSecurityPending
+          expr: apt_upgrades_pending{security="true"} > 0
+          for: 2d
+          labels:
+            severity: warning
+          annotations:
+            summary: '{{ $value }} security update(s) stuck on {{ $labels.instance }} for 2 days'
+            description: 'unattended-upgrades should have installed them by now. Look for held packages (`apt-mark showhold`) or a dpkg prompt in /var/log/unattended-upgrades.'
+        # Per node: a missing stamp or failed apt simulation drops a series, and
+        # a hung sidecar leaves an old file behind.
+        - alert: UnattendedUpgradesMetricsMissing
+          expr: |-
+            node_uname_info{job="node-exporter"}
+              unless on (instance) (
+                apt_unattended_upgrade_last_success_timestamp_seconds
+                and on (instance) apt_update_last_success_timestamp_seconds
+                and on (instance) apt_upgrades_pending
+                and on (instance) (time() - node_textfile_mtime_seconds{file=~".*/apt.prom"} < 3600)
+              )
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: 'No current apt metrics from {{ $labels.instance }}'
+            description: 'Either unattended-upgrades has never run there (is it installed and enabled?) or the apt-metrics sidecar on its node-exporter pod is failing.'

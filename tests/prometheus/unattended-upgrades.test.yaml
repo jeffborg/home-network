@@ -1,0 +1,103 @@
+# unattended-upgrades-prometheusrule.yaml. The clock starts at 0, so a stamp
+# that tracks it (300 per 5m step) is fresh and a constant 0 goes stale.
+rule_files: [unattended-upgrades-rules.yaml]
+evaluation_interval: 10m
+tests:
+  # Healthy: daily stamps, an update pending for one day, then installed.
+  - interval: 5m
+    input_series:
+      - series: 'node_uname_info{job="node-exporter",instance="node1"}'
+        values: '1x1440'
+      - series: 'node_uname_info{job="node-wdmycloud",instance="wdmycloud"}'
+        values: '1x1440'
+      - series: 'apt_unattended_upgrade_last_success_timestamp_seconds{instance="node1"}'
+        values: '0+300x1440'
+      - series: 'apt_update_last_success_timestamp_seconds{instance="node1"}'
+        values: '0+300x1440'
+      - series: 'apt_upgrades_pending{instance="node1",security="true"}'
+        values: '0x479 2x287 0x672'
+      - series: 'apt_upgrades_pending{instance="node1",security="false"}'
+        values: '3x1440'
+      - series: 'node_textfile_mtime_seconds{instance="node1",file="/run/textfile/apt.prom"}'
+        values: '0+300x1440'
+    alert_rule_test:
+      - {eval_time: 100h, alertname: UnattendedUpgradesStale, exp_alerts: []}
+      - {eval_time: 100h, alertname: UnattendedUpgradesPackageListsStale, exp_alerts: []}
+      - {eval_time: 64h, alertname: UnattendedUpgradesSecurityPending, exp_alerts: []}
+      - {eval_time: 100h, alertname: UnattendedUpgradesMetricsMissing, exp_alerts: []}
+
+  # Runs and list refreshes stopped at 0; security updates never install.
+  - interval: 5m
+    input_series:
+      - series: 'apt_unattended_upgrade_last_success_timestamp_seconds{instance="node1"}'
+        values: '0x1440'
+      - series: 'apt_update_last_success_timestamp_seconds{instance="node1"}'
+        values: '0x1440'
+      - series: 'apt_upgrades_pending{instance="node1",security="true"}'
+        values: '2x1440'
+    alert_rule_test:
+      - {eval_time: 72h, alertname: UnattendedUpgradesStale, exp_alerts: []}
+      - eval_time: 96h
+        alertname: UnattendedUpgradesStale
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: node1}
+            exp_annotations:
+              summary: 'unattended-upgrades last succeeded on node1 4d 0h 0m 0s ago'
+              description: 'It runs daily around 06:00. Check /var/log/unattended-upgrades and `systemctl status apt-daily-upgrade.timer apt-daily-upgrade.service` on the node.'
+      - eval_time: 96h
+        alertname: UnattendedUpgradesPackageListsStale
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: node1}
+            exp_annotations:
+              summary: 'apt package lists on node1 are 4d 0h 0m 0s old'
+              description: 'New updates are invisible to the node until apt-get update works. Check `systemctl status apt-daily.timer apt-daily.service` and the apt sources.'
+      - {eval_time: 47h, alertname: UnattendedUpgradesSecurityPending, exp_alerts: []}
+      - eval_time: 49h
+        alertname: UnattendedUpgradesSecurityPending
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: node1, security: 'true'}
+            exp_annotations:
+              summary: '2 security update(s) stuck on node1 for 2 days'
+              description: 'unattended-upgrades should have installed them by now. Look for held packages (`apt-mark showhold`) or a dpkg prompt in /var/log/unattended-upgrades.'
+
+  # node1 has no stamps (never ran), node2's sidecar hung at 0, pi1 is fine.
+  - interval: 10m
+    input_series:
+      - series: 'node_uname_info{job="node-exporter",instance="node1"}'
+        values: '1x30'
+      - series: 'node_uname_info{job="node-exporter",instance="node2"}'
+        values: '1x30'
+      - series: 'node_uname_info{job="node-exporter",instance="pi1"}'
+        values: '1x30'
+      - series: 'apt_upgrades_pending{instance="node1",security="true"}'
+        values: '0x30'
+      - series: 'node_textfile_mtime_seconds{instance="node1",file="/run/textfile/apt.prom"}'
+        values: '0+600x30'
+      - series: 'apt_unattended_upgrade_last_success_timestamp_seconds{instance="node2"}'
+        values: '0x30'
+      - series: 'apt_update_last_success_timestamp_seconds{instance="node2"}'
+        values: '0x30'
+      - series: 'apt_upgrades_pending{instance="node2",security="true"}'
+        values: '0x30'
+      - series: 'node_textfile_mtime_seconds{instance="node2",file="/run/textfile/apt.prom"}'
+        values: '0x30'
+      - series: 'apt_unattended_upgrade_last_success_timestamp_seconds{instance="pi1"}'
+        values: '0x30'
+      - series: 'apt_update_last_success_timestamp_seconds{instance="pi1"}'
+        values: '0x30'
+      - series: 'apt_upgrades_pending{instance="pi1",security="true"}'
+        values: '0x30'
+      - series: 'node_textfile_mtime_seconds{instance="pi1",file="/run/textfile/apt.prom"}'
+        values: '0+600x30'
+    alert_rule_test:
+      - eval_time: 4h
+        alertname: UnattendedUpgradesMetricsMissing
+        exp_alerts:
+          - exp_labels: {severity: warning, job: node-exporter, instance: node1}
+            exp_annotations:
+              summary: 'No current apt metrics from node1'
+              description: 'Either unattended-upgrades has never run there (is it installed and enabled?) or the apt-metrics sidecar on its node-exporter pod is failing.'
+          - exp_labels: {severity: warning, job: node-exporter, instance: node2}
+            exp_annotations:
+              summary: 'No current apt metrics from node2'
+              description: 'Either unattended-upgrades has never run there (is it installed and enabled?) or the apt-metrics sidecar on its node-exporter pod is failing.'

@@ -4,10 +4,9 @@
 # window and only with zero firing alerts. kured_reboot_required feeds the
 # KuredRebootRequired alert either way.
 #
-# NOTIFY-ONLY for now: every kured pod carries the label its own
-# blockingPodSelector matches, so each node always sees a blocker and never
-# cordons, drains or reboots. To enable reboots, delete `podLabels` and
-# `blockingPodSelector` below.
+# To pause reboots, give every kured pod the label blockingPodSelector matches:
+# `podLabels: {kured.home/reboots: disabled}`. Each node then sees a blocker and
+# never cordons, drains or reboots; the alert still fires.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -47,8 +46,9 @@ spec:
       alertFiringOnly: true
       # kured reads Prometheus, so Alertmanager silences don't apply: alerts that
       # are no reason to hold a reboot are listed here instead (link events, disk
-      # heat, backup freshness, the backup NAS). Anything not listed still blocks.
-      alertFilterRegexp: ^(Watchdog|InfoInhibitor|KuredRebootRequired|Airmax.*|AvayaSwitch.*|SmartCTLDeviceTemperature.*|Velero.*|LonghornBackup.*|Unifi.*|Printer.*|Vpn.*|WDMyCloud.*)$
+      # heat, backup freshness, the backup NAS, apt health). Anything not listed
+      # still blocks.
+      alertFilterRegexp: ^(Watchdog|InfoInhibitor|KuredRebootRequired|Airmax.*|AvayaSwitch.*|SmartCTLDeviceTemperature.*|Velero.*|LonghornBackup.*|Unifi.*|Printer.*|Vpn.*|WDMyCloud.*|UnattendedUpgrades.*)$
       # These pods sit behind PDBs that allow 0 disruptions (Longhorn instance
       # managers, the CNPG primary), so evicting them blocks forever. They are
       # left in place and restart with the node, as on a k3s hop.

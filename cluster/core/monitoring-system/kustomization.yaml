@@ -24,6 +24,7 @@ resources:
   - lvm-prometheusrule.yaml
   - piraeus-prometheusrule.yaml
   - node-reboot-prometheusrule.yaml
+  - unattended-upgrades-prometheusrule.yaml
   - k3s-etcd-snapshot-prometheusrule.yaml
   - postgres-prometheusrule.yaml
   - idrac-prometheusrule.yaml
