@@ -9,3 +9,4 @@ resources:
   - nfd-lvm-feature
   - headlamp
   - kured
+  - etcd-defrag

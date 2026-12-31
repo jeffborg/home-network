@@ -1,0 +1,84 @@
+---
+# etcd never shrinks its file by itself, and k3s only defragments at startup, so
+# a few days of uptime trips etcdDatabaseHighFragmentationRatio (< 50% in use).
+# Checks daily but only defragments members under 65% in use, one at a time,
+# leader last; stops if any member is unhealthy. Each defrag blocks that member
+# for a second or two.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: etcd-defrag
+  namespace: util-system
+spec:
+  # Clear of the etcd snapshots (00:00/12:00) and the nightly backups.
+  schedule: "40 5 * * *"
+  timeZone: Australia/Sydney
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 600
+      ttlSecondsAfterFinished: 604800
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          # Any server will do: --cluster finds the other members from there.
+          nodeSelector:
+            node-role.kubernetes.io/etcd: "true"
+          hostNetwork: true
+          containers:
+            - name: etcd-defrag
+              image: ghcr.io/ahrtr/etcd-defrag:v0.49.0
+              args:
+                - --endpoints=https://127.0.0.1:2379
+                - --cluster
+                - --cacert=/tls/server-ca.crt
+                - --cert=/tls/client.crt
+                - --key=/tls/client.key
+                # The apiserver compacts etcd itself, keeping 5 minutes of
+                # history; compacting to the latest revision breaks its watches.
+                - --compaction=false
+                - --continue-on-error=false
+                - --wait-between-defrags=30s
+                - --command-timeout=60s
+                - --defrag-rule=dbSizeInUse < dbSize*65/100
+              securityContext:
+                # The client key is readable by root only.
+                runAsUser: 0
+                runAsNonRoot: false
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              # Single files, not the directory: it also holds the etcd CA keys.
+              volumeMounts:
+                - name: ca-crt
+                  mountPath: /tls/server-ca.crt
+                  readOnly: true
+                - name: client-crt
+                  mountPath: /tls/client.crt
+                  readOnly: true
+                - name: client-key
+                  mountPath: /tls/client.key
+                  readOnly: true
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+          volumes:
+            - name: ca-crt
+              hostPath:
+                path: /var/lib/rancher/k3s/server/tls/etcd/server-ca.crt
+                type: File
+            - name: client-crt
+              hostPath:
+                path: /var/lib/rancher/k3s/server/tls/etcd/client.crt
+                type: File
+            - name: client-key
+              hostPath:
+                path: /var/lib/rancher/k3s/server/tls/etcd/client.key
+                type: File
