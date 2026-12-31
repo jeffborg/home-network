@@ -51,7 +51,7 @@ spec:
           jackett:
             image:
               repository: ghcr.io/linuxserver/jackett
-              tag: "0.25.360"
+              tag: "0.25.388"
               pullPolicy: IfNotPresent
             env:
               TZ: "Australia/Sydney"
