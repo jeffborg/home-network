@@ -438,6 +438,14 @@
       allowedVersions: '/^12\\.3\\./',
     },
     {
+      // node-exporter's apt-metrics sidecar reads the nodes' own apt state, so
+      // its apt must match their Debian release. Raise this when the nodes move
+      // to the next one.
+      matchDatasources: ['docker'],
+      matchPackageNames: ['debian'],
+      allowedVersions: '/^12\\./',
+    },
+    {
       // Lidarr's old 0.x releases were tagged WITHOUT the leading zero, so
       // 0.8.1.2135 is published as `8.1.2135` -- a 2021 image that sorts above
       // everything current. Upstream has only ever shipped majors 1, 2 and 3
