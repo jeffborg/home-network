@@ -34,7 +34,7 @@ spec:
               # per-arch sub-digest CrashLoops when the pod lands on a Pi (arm64) node.
               repository: evcc/optimizer
               # renovate: datasource=docker depName=evcc/optimizer versioning=docker
-              tag: latest@sha256:0b07c2393c30257178b5dff86fca0ac9f8940d62743ef8606d424584edcd09b4
+              tag: latest@sha256:f56ce9328581c640bf7be109b040ebd529f504e524b87b1088a03e67e3408d45
               pullPolicy: IfNotPresent
             env:
               TZ: "Australia/Sydney"
